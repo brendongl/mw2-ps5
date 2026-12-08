@@ -411,6 +411,57 @@ struct Script {
     triggers: [[u8; 2]; 4],
     axes: [[i16; 4]; 4],
     axis_held: [[bool; 4]; 4],
+    #[cfg(feature = "diagnostics")]
+    inbox: Option<InputInbox>,
+}
+
+// A diagnostics-only file inbox allows hardware tests to react to visible menus.
+// Each update is three lines: increasing sequence, relative input script, END sequence.
+// The footer rejects partial uploads. Polling, file size, queue size and holds are bounded.
+#[cfg(feature = "diagnostics")]
+struct InputInbox {
+    path: std::path::PathBuf,
+    sequence: u64,
+    poll: Instant,
+}
+
+#[cfg(feature = "diagnostics")]
+impl Script {
+    fn poll_inbox(&mut self) {
+        use std::io::Read;
+        let Some(inbox) = self.inbox.as_mut() else { return };
+        if inbox.poll.elapsed() < Duration::from_millis(100) { return; }
+        inbox.poll = Instant::now();
+        let Ok(file) = std::fs::File::open(&inbox.path) else { return };
+        let Ok(meta) = file.metadata() else { return };
+        if !meta.is_file() || meta.len() > 8192 { return; }
+        let mut text = String::new();
+        if file.take(8193).read_to_string(&mut text).is_err() || text.len() > 8192 { return; }
+        let mut lines = text.lines();
+        let (Some(sequence), Some(body), Some(end), None) = (lines.next(), lines.next(), lines.next(), lines.next()) else { return };
+        let Ok(sequence) = sequence.parse::<u64>() else { return };
+        if sequence <= inbox.sequence || end != format!("END {sequence}") { return; }
+        inbox.sequence = sequence;
+        let mut incoming = parse_script(body.as_bytes());
+        if incoming.is_empty() || incoming.len() > 128 || incoming.len() != body.split(',').count()
+            || incoming.iter().any(|p| !p.at.is_finite() || !(0.0..=60.0).contains(&p.at)
+                || !p.held.is_finite() || !(0.0..=30.0).contains(&p.held)) {
+            log_warn!("input inbox: rejected sequence %llu", sequence);
+            return;
+        }
+        let now = self.start.elapsed().as_secs_f64();
+        self.presses.retain(|p| now < p.observed.unwrap_or(p.at) + p.held + 60.0);
+        if self.presses.len() + incoming.len() > 1024 {
+            log_warn!("input inbox: queue full at sequence %llu", sequence);
+            return;
+        }
+        for press in &mut incoming {
+            press.at += now;
+            self.scripted[press.user] = true;
+        }
+        log_info!("input inbox: accepted sequence %llu, %u events at %.2f s", sequence, incoming.len() as u32, now);
+        self.presses.extend(incoming);
+    }
 }
 
 static SCRIPT: Mutex<Option<Script>> = Mutex::new(None);
@@ -455,6 +506,9 @@ fn read_script() -> Script {
         triggers: [[0; 2]; 4],
         axes: [[0; 4]; 4],
         axis_held: [[false; 4]; 4],
+        #[cfg(feature = "diagnostics")]
+        inbox: crate::env::text(c"MW2_INPUT_FILE").and_then(|p| p.to_str().ok().map(std::path::PathBuf::from))
+            .filter(|p| p.is_absolute()).map(|path| InputInbox { path, sequence: 0, poll: Instant::now() }),
     }
 }
 
@@ -465,6 +519,8 @@ fn scripted_buttons(user: usize) -> u16 {
     }
     let mut kept = script();
     let script = kept.get_or_insert_with(read_script);
+    #[cfg(feature = "diagnostics")]
+    script.poll_inbox();
     script.triggers[user] = [0; 2];
     script.axes[user] = [0; 4];
     script.axis_held[user] = [false; 4];

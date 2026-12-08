@@ -34,6 +34,8 @@ pub mod console;
 #[deny(unsafe_code)]
 pub mod frame_rate;
 #[deny(unsafe_code)]
+mod frame_times;
+#[deny(unsafe_code)]
 pub mod friends;
 #[deny(unsafe_code)]
 pub mod guide;

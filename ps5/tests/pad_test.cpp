@@ -19,6 +19,7 @@ static bool g_listFails = false;
 static bool g_live[4], g_borrowed[4], g_open[4], g_readFails[4];
 static int g_closes[4];
 static uint32_t g_buttons[4];
+static bool g_deflected[4];
 static uint8_t g_motors[4][2];
 
 static int IndexOf(int user)
@@ -85,6 +86,7 @@ extern "C"
         memset(d, 0, 256);
         memcpy(d, &g_buttons[i], 4);
         memset(d + 4, 128, 4);  // sticks at rest
+        if(g_deflected[i]) memset(d + 4,255,6);
         d[76] = g_live[i];
         return 0;
     }
@@ -126,6 +128,18 @@ int main() {
         CHECK(SDL_RumbleGamepad(pads[i],(i+1)*0x1100,(i+1)*0x2200,1000),"rumble accepted");
         CHECK(g_motors[i][0]==(i+1)*0x11 && g_motors[i][1]==(i+1)*0x22,"rumble isolation %d",i);
     }
+    // The system menu owns intercepted input, even if stale buttons/axes accompany it.
+    for(int i=0;i<4;++i) {g_buttons[i]|=0x80000000u;g_deflected[i]=true;}
+    tick();
+    for(int i=0;i<4;++i) {
+        CHECK(mw2_ps5_pad_id(i)==ids[i],"interception retains connection/identity");
+        CHECK(!SDL_GetGamepadButton(pads[i],expected[i]),"intercepted button is neutral");
+        CHECK(SDL_GetGamepadAxis(pads[i],SDL_GAMEPAD_AXIS_LEFTX)==0,"intercepted stick is neutral");
+        CHECK(SDL_GetGamepadAxis(pads[i],SDL_GAMEPAD_AXIS_LEFT_TRIGGER)==0,"intercepted trigger is neutral");
+        g_buttons[i]&=~0x80000000u;g_deflected[i]=false;
+    }
+    tick();
+    for(int i=0;i<4;++i) CHECK(SDL_GetGamepadButton(pads[i],expected[i]),"input resumes after interception");
     // Each physical pad can disappear without shifting any other SDL ID or owner.
     for(int missing=0;missing<4;++missing) {
         g_live[missing]=false;tick();
@@ -156,7 +170,7 @@ int main() {
     g_live[2]=true;tick();CHECK(mw2_ps5_pad_id(2)!=0,"late connection after empty boot");
     CHECK(!mw2_ps5_pad_id(0) && !mw2_ps5_pad_id(1),"no phantom pads");
     mw2_ps5_pads_shutdown();
-    SDL_DestroyWindow(window);SDL_Quit();
+    SDL_Quit();
     printf("four-pad bridge: %d failures (real SDL, mocked PS5 APIs)\n",g_failures);
     return g_failures?1:0;
 }

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 #include <climits>
 #include <mutex>
 
@@ -24,7 +25,7 @@ int scePadSetVibrationMode(int,int);
 namespace {
 struct Data { uint32_t buttons; uint8_t lx,ly,rx,ry,l2,r2; uint8_t reserved[66]; uint8_t connected; uint8_t tail[179]; };
 static_assert(sizeof(Data)==256 && offsetof(Data,connected)==76);
-struct Slot { int user=-1,handle=-1; bool owned=false,connected=false; SDL_JoystickID id=0; int last_open=INT_MIN,last_read=INT_MIN; };
+struct Slot { int user=-1,handle=-1; bool owned=false,connected=false; SDL_JoystickID id=0; int last_open=INT_MIN,last_read=INT_MIN; uint32_t last_buttons=0; };
 std::array<Slot,4> slots;
 std::mutex mutex;
 bool initialized=false;
@@ -51,6 +52,16 @@ bool read(Slot& s,Data& d) {
     if(rc!=s.last_read || ok!=s.connected) {
         fprintf(stderr,"[ps5 pad] user=%d read=%d connected=%u buttons=%08x\n",s.user,rc,d.connected,d.buttons);
         s.last_read=rc;
+    }
+    static const bool trace=std::getenv("MW2_TRACE_PAD")!=nullptr;
+    if(trace && d.buttons!=s.last_buttons) {
+        fprintf(stderr,"[ps5 pad] user=%d buttons=%08x connected=%u\n",s.user,d.buttons,d.connected);
+        s.last_buttons=d.buttons;
+    }
+    // System overlays own these samples. Keep the connection/slot, but do not
+    // leak stale sticks, triggers or buttons into gameplay beneath the shell.
+    if(ok && (d.buttons&0x80000000u)) {
+        d.buttons=0; d.lx=d.ly=d.rx=d.ry=128; d.l2=d.r2=0;
     }
     s.connected=ok;
     if(!ok) {close(s); std::memset(&d,0,sizeof(d)); d.lx=d.ly=d.rx=d.ry=128;}

@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory(prefix='mw2-ps5-host-') as tmp:
     declarations=[s for s in (sdk/'kernel.h').read_text().splitlines() if s.startswith('int32_t sceKernelMprotect(') or s.startswith('int32_t sceKernelQueryMemoryProtection(')]
     assert len(declarations)==2
     (include/'kernel.h').write_text('#include <stdint.h>\n#include <stddef.h>\n'+'\n'.join(declarations))
+    run(['rustc','+1.97.1','--edition=2024','--test',ROOT/'src/runtime/frame_times.rs','-o',T/'frame-times-test'])
+    results.append({'test':'frame-time-quantiles','output':run([T/'frame-times-test']).strip(),'passed':True})
     flags=['-O2','-g','-UNDEBUG','-fsanitize=address,undefined']
     run(['clang-18',*flags,P/'tests/display_mode_test.c','-o',T/'display-test'])
     results.append({'test':'display-mode','output':run([T/'display-test']).strip(),'passed':True})

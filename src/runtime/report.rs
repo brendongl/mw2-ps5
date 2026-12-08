@@ -83,6 +83,7 @@ struct State {
     buckets: [u64; BUCKETS],
     interval_ms: f64,
     longest_ms: f64,
+    quantiles: crate::runtime::frame_times::FrameTimes,
     // The consumer's times as they stood at the last frame, and what the intervals
     // counted above took of them.
     spent_at_last: [u64; TIMES],
@@ -119,6 +120,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     buckets: [0; BUCKETS],
     interval_ms: 0.0,
     longest_ms: 0.0,
+    quantiles: crate::runtime::frame_times::FrameTimes::new(),
     spent_at_last: [0; TIMES],
     spent_in_play: [0; TIMES],
     cost_count: [0; COSTS],
@@ -321,6 +323,7 @@ pub fn frame(now: u64, machine: &impl Machine, world: bool) {
             let ms = now.wrapping_sub(s.last) as f64 / 1e6;
             let bucket = BOUNDS.iter().take_while(|&&bound| ms > bound).count();
             s.buckets[bucket] += 1;
+            s.quantiles.record(now.wrapping_sub(s.last));
             s.intervals += 1;
             s.interval_ms += ms;
             if ms > s.longest_ms {
@@ -385,6 +388,8 @@ pub fn write(machine: &impl Machine) {
             BOUNDS[3],
             share(s.buckets[4])
         );
+        log_info!("report: frame-time upper bounds (0.1 ms bins): p50 %.1f ms, p95 %.1f ms, p99 %.1f ms; inf means >999.9 ms",
+            s.quantiles.upper_ms(50), s.quantiles.upper_ms(95), s.quantiles.upper_ms(99));
         let took = |time: usize| s.spent_in_play[time] as f64 / 1e4 / s.interval_ms;
         log_info!(
             "report: in play, the renderer's thread was at work %.0f%% of the time: %.0f%% waiting for the graphics chip, %.0f%% for its recorder thread, %.0f%% reading textures, %.0f%% compiling",

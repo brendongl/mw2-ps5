@@ -1,9 +1,11 @@
 # MW2 native PS5 development port
 
 This builds a native PS5 BigApp, not a Linux application. It is **not a verified
-PS5 game release**. The native ABI probe passes on FW12.20, and the game reaches
-Vulkan/AudioOut initialization; visible gameplay is still under investigation. 1080p/60 and four-player console
-play remain acceptance gates. Offline versus is the MVP; campaign, online play,
+PS5 game release**. On FW12.20, the ABI/network probe passes and native four-player
+1920x1080 gameplay renders on Rust and Terminal. A clean300s scripted Rust run
+measured59.9fps during259s of play, with occasional longer frames. Timed matches
+return to the lobby and save allfour players. Physical controllers, audible sound,
+all-map coverage and sustained combat/soak remain acceptance gates. Offline versus is the MVP; campaign, online play,
 new textures, PS glyphs, ultrawide and frame generation are outside this build.
 
 ## Build inputs
@@ -117,3 +119,27 @@ run deadline, engine/file/frame traces and a native wait-record watchdog. These
 The watchdog reports guest kernel/predicate waits and optionally captures native
 PC/registers plus bounded stack words with SIGUSR2. These are symbolizable
 candidates, not unwound backtraces; hardware/decode-samples.py checks the exact build.
+
+
+### Reactive diagnostic input
+
+Diagnostics builds alone accept `MW2_INPUT_FILE=/data/mw2-ps5/test-input.txt`.
+Upload a UTF-8 file with three lines: an increasing unsigned sequence number,
+a normal `MW2_INPUT_SCRIPT` body with times relative to acceptance, and
+`END <same sequence>`. The log acknowledges each accepted/rejected sequence;
+duplicate/older sequences do not replay. Partial uploads without the matching
+footer are ignored. Files are capped at8KiB,128events perupdate,1024queued events,
+60s relative delay and30s holds; polling is limited to10Hz. Use a fresh file, or archive/remove the old inbox before each launch: a new
+process starts at sequence0 and would otherwise replay the previous file.
+This controls diagnostic gamepads inside the runtime; it is not proof that
+physical DualSense input works. Release builds do not poll the file.
+
+ScePad samples marked0x80000000 are system-intercepted. The bridge preserves
+slot/connection identity but neutralizes buttons, sticks and triggers until the
+system returns control. The realSDL mocked-native regression covers this along
+with offscreen-window focus, disconnects, reconnects and rumble isolation.
+
+For menu automation, verify a global-menu transition before sending simultaneous
+presses for allfour clients; otherwise later presses may operate the next menu.
+Frame reports now include nearest-rank p50/p95/p99 upperbounds at0.1ms resolution.
+An infinite bound means that percentile exceeds999.9ms; it is not clamped.
