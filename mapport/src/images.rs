@@ -493,6 +493,64 @@ pub fn tile(mips: &[Mip], width: i32, height: i32, g: Gpu, single: bool) -> Vec<
     swap(&blob, g)
 }
 
+/// Decode the top mip of a single-level Xbox texture into linear block/pixel bytes.
+/// Used by the native prompt asset tool; rejects truncated data rather than padding it.
+pub fn untile_top(data: &[u8], width: i32, height: i32, g: Gpu) -> Result<Mip> {
+    if width <= 0 || height <= 0 || width > 16384 || height > 16384 {
+        return Err(Error::new("invalid texture dimensions"));
+    }
+    untile_mip(data, width, height, g, 0, true)
+}
+
+/// Extract a level from the same packed mip layout used by `tile`.
+pub fn untile_mip(data: &[u8], width: i32, height: i32, g: Gpu, mip: i32, single: bool) -> Result<Mip> {
+    if width <= 0 || height <= 0 || width > 16384 || height > 16384 || mip < 0 || mip > 14 {
+        return Err(Error::new("invalid mip dimensions"));
+    }
+    let l = layout(width, height, mip, g);
+    let place = if single && mip == 0 { MipPlace { mip: 0, base: 0, sw: l.sw, ox: 0, oy: 0 } }
+        else { plan(width,height,g).0.into_iter().find(|p|p.mip==mip).ok_or_else(||Error::new("missing mip"))? };
+    let bpb = format_of(g).block_bytes as usize;
+    let swapped = swap(data, g);
+    let mut out = Vec::with_capacity(l.wb as usize * l.hb as usize * bpb);
+    for &off in offsets(l.wb, l.hb, place.ox, place.oy, place.sw, bpb as i32).iter() {
+        let off=place.base+off;
+        out.extend_from_slice(swapped.get(off..off + bpb).ok_or_else(|| Error::new("truncated tiled image"))?);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod prompt_tiling_tests {
+    use super::*;
+    #[test]
+    fn packed_mips_roundtrip() {
+        for g in [Gpu::Dxt5, Gpu::Dxt5a, Gpu::Argb8] {
+            let (w,h)=(512,512);let count=10;
+            let mips:Vec<_>=(0..count).map(|mip| {
+                let l=layout(w,h,mip,g);
+                (0..l.wb as usize*l.hb as usize*format_of(g).block_bytes as usize)
+                    .map(|n| (n*13 + mip as usize*17) as u8).collect::<Vec<_>>()
+            }).collect();
+            let tiled=tile(&mips,w,h,g,false);
+            for mip in 0..count { assert_eq!(untile_mip(&tiled,w,h,g,mip,false).unwrap(),mips[mip as usize]); }
+        }
+    }
+    #[test]
+    fn top_mip_roundtrip_and_truncation() {
+        for g in [Gpu::Argb8, Gpu::Dxt1, Gpu::Dxt5, Gpu::Dxt3a] {
+            for (w,h) in [(32,32),(512,1356),(256,128)] {
+                let l=layout(w,h,0,g);
+                let bytes: Vec<_>=(0..l.wb as usize*l.hb as usize*format_of(g).block_bytes as usize)
+                    .map(|x| (x.wrapping_mul(37) ^ (x >> 8)) as u8).collect();
+                let tiled=tile(&[bytes.clone()],w,h,g,true);
+                assert_eq!(untile_top(&tiled,w,h,g).unwrap(),bytes);
+                assert!(untile_top(&tiled[..1],w,h,g).is_err());
+            }
+        }
+    }
+}
+
 // ---- conversions --------------------------------------------------------------------
 
 /// A PC DXT5 normal map (X in alpha, Y in green) as 360 DXN: the alpha block as it is,
@@ -842,6 +900,13 @@ pub fn decode_pixels(level: &[u8], width: i32, height: i32, g: Gpu) -> Result<Ve
                         let av = 0xf & (src[bit >> 3] >> (bit & 7));
                         c[3] = (av << 4) | av;
                     }
+                }
+                Gpu::Dxt5a => {
+                    decode_bc3_alpha(&mut col, src);
+                    for c in &mut col { let v=c[3]; *c=[v,v,v,255]; }
+                }
+                Gpu::Dxt3a => {
+                    for (n,c) in col.iter_mut().enumerate() {let v=((src[n/2] >> ((n%2)*4))&15)*17; *c=[v,v,v,255];}
                 }
                 Gpu::Dxt5 => {
                     decode_color(&mut col, &src[8..], true);
