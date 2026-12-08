@@ -85,7 +85,7 @@ fn spawn(body: impl FnOnce() + Send + 'static) {
 // The guest never returns, so the reports at the end of run() are unreachable and
 // killing the process loses everything measured. MW2_RUN_SECONDS=<n> reports and exits
 // after n seconds.
-#[cfg(feature = "diagnostics")]
+#[cfg(any(feature = "diagnostics", feature = "automation"))]
 fn start_deadline() {
     let seconds = env::number(c"MW2_RUN_SECONDS", 0) as u32;
     if seconds == 0 {
@@ -309,11 +309,10 @@ pub fn run(arguments: &[&CStr]) -> i32 {
     };
 
     log_info!("thread block (r13) at %08X", pcr);
+    #[cfg(any(feature = "diagnostics", feature = "automation"))]
+    start_deadline();
     #[cfg(feature = "diagnostics")]
-    {
-        start_deadline();
-        start_arrival_deadline();
-    }
+    start_arrival_deadline();
     log_info!("entering guest at %08X (stack %08X..%08X)", entry, stack_base, stack_top);
     log_info!("--------------------------------------------------");
     function.call(&mut ctx, memory);

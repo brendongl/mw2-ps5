@@ -411,21 +411,21 @@ struct Script {
     triggers: [[u8; 2]; 4],
     axes: [[i16; 4]; 4],
     axis_held: [[bool; 4]; 4],
-    #[cfg(feature = "diagnostics")]
+    #[cfg(any(feature = "diagnostics", feature = "automation"))]
     inbox: Option<InputInbox>,
 }
 
 // A diagnostics-only file inbox allows hardware tests to react to visible menus.
 // Each update is three lines: increasing sequence, relative input script, END sequence.
 // The footer rejects partial uploads. Polling, file size, queue size and holds are bounded.
-#[cfg(feature = "diagnostics")]
+#[cfg(any(feature = "diagnostics", feature = "automation"))]
 struct InputInbox {
     path: std::path::PathBuf,
     sequence: u64,
     poll: Instant,
 }
 
-#[cfg(feature = "diagnostics")]
+#[cfg(any(feature = "diagnostics", feature = "automation"))]
 impl Script {
     fn poll_inbox(&mut self) {
         use std::io::Read;
@@ -475,7 +475,7 @@ fn scripted(user: usize) -> bool {
 }
 
 fn read_script() -> Script {
-    let text = if cfg!(feature = "diagnostics") { crate::env::text(c"MW2_INPUT_SCRIPT") } else { None };
+    let text = if cfg!(any(feature = "diagnostics", feature = "automation")) { crate::env::text(c"MW2_INPUT_SCRIPT") } else { None };
     let presses = text.map(|text| parse_script(text.to_bytes())).unwrap_or_default();
     let mut scripted = [false; 4];
     for press in &presses {
@@ -501,12 +501,12 @@ fn read_script() -> Script {
     Script {
         presses,
         scripted,
-        reliable: cfg!(feature = "diagnostics") && crate::env::flag(c"MW2_INPUT_RELIABLE"),
+        reliable: cfg!(any(feature = "diagnostics", feature = "automation")) && crate::env::flag(c"MW2_INPUT_RELIABLE"),
         start: Instant::now(),
         triggers: [[0; 2]; 4],
         axes: [[0; 4]; 4],
         axis_held: [[false; 4]; 4],
-        #[cfg(feature = "diagnostics")]
+        #[cfg(any(feature = "diagnostics", feature = "automation"))]
         inbox: crate::env::text(c"MW2_INPUT_FILE").and_then(|p| p.to_str().ok().map(std::path::PathBuf::from))
             .filter(|p| p.is_absolute()).map(|path| InputInbox { path, sequence: 0, poll: Instant::now() }),
     }
@@ -514,12 +514,12 @@ fn read_script() -> Script {
 
 // What the script presses at a controller now, its triggers and sticks kept for the poll.
 fn scripted_buttons(user: usize) -> u16 {
-    if !cfg!(feature = "diagnostics") {
+    if !cfg!(any(feature = "diagnostics", feature = "automation")) {
         return 0;
     }
     let mut kept = script();
     let script = kept.get_or_insert_with(read_script);
-    #[cfg(feature = "diagnostics")]
+    #[cfg(any(feature = "diagnostics", feature = "automation"))]
     script.poll_inbox();
     script.triggers[user] = [0; 2];
     script.axes[user] = [0; 4];

@@ -25,6 +25,8 @@ path = "src/main.rs"
 default = ["diagnostics"]
 # The traces, dumps, statistics, the GPU capture and the test harness (docs/switches.md).
 diagnostics = []
+# Bounded controller scripts/deadline without intrusive GPU/guest diagnostics.
+automation = []
 # Linux-only validation of the actual PS5 arena allocation plan and 16 KiB watch.
 ps5-host-memory = ["diagnostics"]
 

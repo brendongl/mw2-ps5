@@ -20,7 +20,7 @@ if args.verify:
 build_dir=args.build_dir.resolve()
 subprocess.run(['python3',P/'check-artifact.py','--build-dir',build_dir],check=True)
 build=json.loads((build_dir/'build-inputs.json').read_text())
-if build['inputs']!=inputs(diagnostics=build['inputs'].get('native_diagnostics',False)):raise SystemExit('source/image changed after build; rebuild before staging')
+if build['inputs']!=inputs(diagnostics=build['inputs'].get('native_diagnostics',False),automation=build['inputs'].get('native_automation',False)):raise SystemExit('source/image changed after build; rebuild before staging')
 param=json.loads((P/'param.json').read_text());title=param['titleId']
 source=build_dir/'dist'/title
 if sha(source/'eboot.bin')!=build['self_sha256']:raise SystemExit('SELF changed after build')
