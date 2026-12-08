@@ -1,0 +1,32 @@
+name: Build problem
+description: A step in ps5/BUILDING.md failed on your PC.
+labels: [build]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never attach game files or generated game code.** Paste the failing command and its output only."
+  - type: input
+    id: host
+    attributes:
+      label: Host system
+      placeholder: "Ubuntu 24.04"
+    validations:
+      required: true
+  - type: input
+    id: step
+    attributes:
+      label: Which step of ps5/BUILDING.md
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: toolchain
+    attributes:
+      label: Toolchain revisions
+      description: The commits of the payload SDK, PS5_Vulkan and PS5_Mesa you used.

@@ -51,3 +51,8 @@ for pts in paths:
 mask=mask.resize((512,512),Image.Resampling.LANCZOS).convert('RGBA');mask.save(a.output/'callouts-preview.png');(a.output/'callouts.rgba').write_bytes(mask.tobytes())
 for n in range(1,5):
  badge=Image.new('RGBA',(128,128));bd=ImageDraw.Draw(badge);bd.rounded_rectangle((8,8,120,120),radius=24,fill='#282c34',outline='#cbd0da',width=4);font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',78);bd.text((64,64),str(n),font=font,anchor='mm',fill='white');badge=badge.resize((32,32),Image.Resampling.LANCZOS);(a.output/f'player{n}.rgba').write_bytes(badge.tobytes())
+
+# The original player badge background is an Xbox Guide logo. Replace it too.
+home=Image.new('RGBA',(256,256));hd=ImageDraw.Draw(home);hd.ellipse((10,10,246,246),fill='#242830',outline='#d5d9df',width=9)
+f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',100);hd.text((128,128),'PS',font=f,anchor='mm',fill='white')
+home=home.resize((64,64),Image.Resampling.LANCZOS);home.save(a.output/'home-preview.png');(a.output/'home.rgba').write_bytes(home.tobytes())

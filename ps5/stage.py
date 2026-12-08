@@ -4,6 +4,7 @@ import argparse,json,pathlib,subprocess,tempfile
 from provenance import P,ROOT,inputs,digest,sha
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build-dir',type=pathlib.Path,default=P/'out/game-native')
+parser.add_argument('--prompts-dir',type=pathlib.Path,help='Private build-prompts.py output; required for MVP staging')
 parser.add_argument('--verify',type=pathlib.Path,help='Verify an already staged directory against its manifest')
 args=parser.parse_args()
 def check(stage):
@@ -17,6 +18,16 @@ def check(stage):
  print('Verified',len(actual),'files; console execution and performance remain untested.')
 if args.verify:
  check(args.verify.resolve());raise SystemExit(0)
+if args.prompts_dir is None:raise SystemExit('--prompts-dir is required: build the private PlayStation prompt mod first')
+prompts=args.prompts_dir.resolve();pm=json.loads((prompts/'manifest.json').read_text())
+generators=[ROOT/'mapport/examples/ps5_prompts.rs',ROOT/'mapport/src/images.rs',*sorted((ROOT/'ps5/assets').glob('*.py')),*sorted((ROOT/'ps5/assets').glob('*.tsv'))]
+if pm.get('generators')!={str(p.relative_to(ROOT)):sha(p) for p in generators}:raise SystemExit('prompt generators changed; rebuild private artwork before staging')
+required={'code_post_gfx_mp.ff','ui_mp.ff','common_mp.ff'}
+if set(pm['files'])!=required or set(pm['owned_inputs'])!=required:raise SystemExit('incomplete PlayStation prompt manifest')
+for name in required:
+ file=prompts/name;item=pm['files'][name]
+ if file.is_symlink() or not file.is_file() or file.stat().st_size!=item['bytes'] or sha(file)!=item['sha256']:raise SystemExit('prompt asset mismatch: '+name)
+ if sha(ROOT/'mw2/game'/name)!=pm['owned_inputs'][name]:raise SystemExit('prompt mod built from different owned input: '+name)
 build_dir=args.build_dir.resolve()
 subprocess.run(['python3',P/'check-artifact.py','--build-dir',build_dir],check=True)
 build=json.loads((build_dir/'build-inputs.json').read_text())
@@ -32,6 +43,8 @@ with tempfile.TemporaryDirectory(prefix='stage-',dir=parent) as temp:
  subprocess.run(['cp','-a','--reflink=auto',source,staging],check=True)
  subprocess.run(['cp','--reflink=auto',ROOT/'mw2/default_mp.xex',staging/'default_mp.xex'],check=True)
  subprocess.run(['cp','-a','--reflink=auto',ROOT/'mw2/game',staging/'game'],check=True)
+ mod=staging/'mods/ps5-prompts';mod.mkdir(parents=True)
+ for name in sorted(required):subprocess.run(['cp','--reflink=auto',prompts/name,mod/name],check=True)
  (staging/'DEVELOPMENT.txt').write_text('MW2 native PS5 development build. No PS5 execution or performance claim.\nSaves/logs: /data/mw2-ps5. Keep this directory intact when replacing the app.\nOwned game content: private use; do not publish this package.\n')
  manifest={'title_id':title,'input_digest':build['input_digest'],'self_sha256':build['self_sha256'],
            'console_verified':False,'files':{}}

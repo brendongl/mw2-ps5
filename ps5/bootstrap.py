@@ -6,8 +6,10 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--dest',type=pathlib.Path,default=P/'deps',help='Fresh private destination for bootstrap verification')
 parser.add_argument('--sdk-source',type=pathlib.Path)
 parser.add_argument('--vulkan-source',type=pathlib.Path)
-parser.add_argument('--radv-archive',type=pathlib.Path,help='Longshot file-quota patched archive')
+parser.add_argument('--radv-archive',type=pathlib.Path,help='libvulkan_radeon.ps5.a built with patches/mesa-ps5-lock-fds.patch')
 parser.add_argument('--sdl-source',type=pathlib.Path,help='SDL directory from sdl3-src 3.4.18')
+parser.add_argument('--unpinned',action='store_true',help='Accept an SDK/RADV you built yourself from the public sources instead of the '
+                    'exact files this port was tested with; their digests are recorded in <dest>/local-dependencies.json')
 args=parser.parse_args()
 D=args.dest.resolve();D.mkdir(parents=True,exist_ok=True)
 lock=json.loads((P/'dependencies.lock.json').read_text())
@@ -17,8 +19,25 @@ def verify_tree(path,files):
  for name,digest in files.items():
   file=path/name
   if not file.is_file() or sha(file)!=digest:raise SystemExit('dependency hash mismatch: '+str(file))
+local={}
+def record_tree(name,path):
+ local[name]={str(f.relative_to(path)):sha(f) for f in sorted(path.rglob('*')) if f.is_file() and not f.is_symlink()}
 def copy_tree(name,source,files):
  dest=D/name
+ if args.unpinned:
+  # A toolchain built elsewhere cannot match these digests byte for byte. Record
+  # what is used, so a report can say which files a build was made with.
+  if not dest.exists():
+   if source is None:raise SystemExit('missing '+name+': pass its source directory; see README')
+   if source.resolve()==dest.resolve():raise SystemExit('source must be separate from private copy')
+   with tempfile.TemporaryDirectory(prefix=name+'-',dir=D) as temp:
+    staging=pathlib.Path(temp)/'tree';shutil.copytree(source,staging,symlinks=True)
+    if name=='PS5_Vulkan' and args.radv_archive is not None:
+     shutil.copyfile(args.radv_archive,staging/'.deps/native/radv-release/lib/libvulkan_radeon.ps5.a')
+    staging.rename(dest)
+  missing=[n for n in files if not (dest/n).is_file()]
+  if missing:print('warning:',name,'lacks',len(missing),'files the tested set has, e.g.',missing[0])
+  record_tree(name,dest);return
  if dest.exists():verify_tree(dest,files);return
  if source is None:raise SystemExit('missing '+name+': pass its source directory; see README')
  if source.resolve()==dest.resolve():raise SystemExit('source must be separate from private copy')
@@ -55,4 +74,9 @@ if not sdl.exists():
   staging.rename(sdl)
 else:
  subprocess.run(['python3',P/'tools/prepare-sdl.py',sdl],check=True)
-print('Pinned private dependencies verified. Source directories left untouched.')
+if args.unpinned:
+ (D/'local-dependencies.json').write_text(json.dumps(local,indent=1,sort_keys=True)+'\n')
+ print('Dependencies copied WITHOUT the tested digests (--unpinned). Rust and SDL inputs are still pinned.')
+ print('Console behaviour has only been verified with the pinned set; say so when reporting a problem.')
+else:
+ print('Pinned private dependencies verified. Source directories left untouched.')

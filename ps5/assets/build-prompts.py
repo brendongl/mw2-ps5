@@ -21,13 +21,14 @@ for n,ty,name in nodes:
  path=out/(name.split('/')[-1]+'.bin');run(code,n,path);b=path.read_bytes();assert len(b)%24==0
  for off in range(0,len(b),24):
   v=struct.unpack('>HbbBBBxffff',b[off:off+24])
-  if v[0] in [1,2,3,4,5,6,14,15,16,17,18,19,188,189]:records.append({'font':name,'code':v[0],'bounds':[int(v[6]*w),int(v[7]*h),int(v[8]*w),int(v[9]*h)]})
+  if v[0] in [1,2,3,4,5,6,14,15,16,17,18,19,20,21,22,23,188,189]:records.append({'font':name,'code':v[0],'bounds':[int(v[6]*w),int(v[7]*h),int(v[8]*w),int(v[9]*h)]})
 (out/'regions.json').write_text(json.dumps(records,indent=2)+'\n')
 subprocess.run(['python3',str(ROOT/'ps5/assets/make-prompts.py'),str(out/'gamefonts.png'),str(out/'regions.json'),str(out/'art')],check=True)
 subprocess.run(['python3',str(ROOT/'ps5/assets/make-controller.py'),str(out/'controller')],check=True)
 diagrams=[('xenon_controller_top',out/'controller/controller.rgba'),('xenon_controller_lines_classic_mp',out/'controller/callouts.rgba')]
-badges=[(f'xenon_controller{i}',out/f'controller/player{i}.rgba') for i in range(1,5)]
-manifest={ 'owned_inputs':{p.name:sha(p) for p in [code,ui,common]},'files':{},'native_verified':False,'remaining':['one through four player native screen acceptance']}
+badges=[(f'xenon_controller{i}',out/f'controller/player{i}.rgba') for i in range(1,5)]+[('xenon_controller_button_bg',out/'controller/home.rgba')]
+generators=[ROOT/'mapport/examples/ps5_prompts.rs',ROOT/'mapport/src/images.rs',*sorted((ROOT/'ps5/assets').glob('*.py')),*sorted((ROOT/'ps5/assets').glob('*.tsv'))]
+manifest={ 'generators':{str(p.relative_to(ROOT)):sha(p) for p in generators},'owned_inputs':{p.name:sha(p) for p in [code,ui,common]},'files':{},'native_verified':False,'remaining':['one through four player native screen acceptance']}
 for original,rows in [(code,[('gamefonts_xenon',out/'art/gamefonts.rgba')]),(ui,[('ui_button_xenon_3d_a_32x32',out/'art/button-a.rgba')]+diagrams+badges),(common,diagrams)]:
  table=out/(original.stem+'.tsv');table.write_text(''.join(name+'\t'+str(path)+'\n' for name,path in rows))
  target=out/original.name

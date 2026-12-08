@@ -7,7 +7,7 @@
   "vulkan_revision": "7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc",
   "mesa_revision": "0f86253f674c425052948eb3cb116c81e646a734",
   "sdk_revision_from_radv_provenance": "b83202be73e930050e00de0f1b4d9ec46c0391bf",
-  "sdk_identity": "private copy of Longshot dependency artifact; file digests authoritative, revision is RADV build provenance",
+  "sdk_identity": "prebuilt ps5-payload-dev/sdk artifact; file digests authoritative, revision is RADV build provenance",
   "radv_patch": "patches/mesa-ps5-lock-fds.patch",
   "sdk_files": {
     ".ps5-sdk-revision": "81b4bf6d8a96e9252d4df54764bd24c45faac55f16dbd4c323f36388fe643a84",

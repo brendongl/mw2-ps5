@@ -1,4 +1,4 @@
-# Native PlayStation prompts (MVP gate, not yet accepted)
+# Native PlayStation prompts
 
 `python3 ps5/assets/build-prompts.py --out /absolute/fresh/private/directory`
 uses the owned `mw2/game` fastfiles, Rust1.97.1 and Python/Pillow. The host Vulkan
@@ -11,7 +11,7 @@ The Xbox Back mapping remains touchpad; gameplay mappings are unchanged. The
 patcher preserves native formats, dimensions, UVs, original compression blocks
 outside changed pixels, and zone offsets. It requires a unique embedded
 image payload (including every packed mip level) and verifies decompressed output bytes. Stock fastfiles stay intact;
-the private mod is selected with `MW2_MODS=ps5-prompts-v3`.
+the private mod is selected with `MW2_MODS=ps5-prompts`.
 
 The build also replaces the controller diagrams with original DualSense artwork,
 player badges with numbered icons, and five literal controller labels.

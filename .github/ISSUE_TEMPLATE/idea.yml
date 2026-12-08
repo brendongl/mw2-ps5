@@ -1,0 +1,9 @@
+name: Idea or question
+description: A feature request or a question about the PS5 port.
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: Idea or question
+    validations:
+      required: true

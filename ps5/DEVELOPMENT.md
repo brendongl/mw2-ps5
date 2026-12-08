@@ -1,12 +1,12 @@
-# MW2 native PS5 development port
+# PS5 port: development notes
 
-This builds a native PS5 BigApp, not a Linux application. It is **not a verified
-PS5 game release**. On FW12.20, the ABI/network probe passes and native four-player
-1920x1080 gameplay renders on Rust and Terminal. A clean300s scripted Rust run
-measured59.9fps during259s of play, with occasional longer frames. Timed matches
-return to the lobby and save allfour players. Physical controllers, audible sound,
-all-map coverage and sustained combat/soak remain acceptance gates. Offline versus is the MVP; campaign, online play,
-new textures, PS glyphs, ultrawide and frame generation are outside this build.
+How the port is put together and how it was brought up on hardware. To build
+it, read [BUILDING.md](BUILDING.md); for current status, the top-level README.
+This file is a working log: later sections supersede earlier ones.
+
+This builds a native PS5 BigApp, not a Linux application. Offline multiplayer is
+the scope; campaign, online play, new textures, ultrawide and frame generation
+are outside it.
 
 ## Build inputs
 
@@ -16,8 +16,8 @@ Ninja and Python3. The upstream generated-code union regression must pass on tha
 compiler. All large/private inputs live under ignored directories.
 
 `bootstrap.py` accepts `--sdk-source`, `--vulkan-source` and `--radv-archive` for
-first setup. Point these at the preserved Longshot dependency directories and
-its cache-file-limit fixed RADV archive. It copies them privately, verifies the
+first setup: the payload SDK, a PS5_Vulkan checkout and the RADV archive built
+with `patches/mesa-ps5-lock-fds.patch` (BUILDING.md says where they come from). It copies them privately, verifies the
 file hashes in `dependencies.lock.json`, and never updates the originals.
 Subsequent `python3 ps5/bootstrap.py` runs verify the private copies. It also
 copies Rust privately and fixes std's FreeBSD11 `dirent.d_fileno` width. If the
@@ -34,7 +34,8 @@ python3 ps5/check-abi.py
 python3 ps5/build-spike.py
 python3 ps5/build.py
 python3 ps5/check-artifact.py
-python3 ps5/stage.py
+python3 ps5/assets/build-prompts.py --out <fresh-directory>
+python3 ps5/stage.py --prompts-dir <fresh-directory>
 ```
 
 The builder uses an isolated Rust std source root, `RUST_LIBC_UNSTABLE_FREEBSD_VERSION=11`,
@@ -78,7 +79,8 @@ are not a prediction of PS5 performance.
 - Immutable content: `/app0/default_mp.xex` and `/app0/game`.
 - Persistent profiles/settings/logs: `/data/mw2-ps5`; saves below `saves/`.
   Replacing the app must leave this directory alone.
-- Defaults: MW2_RENDER=960x540, MW2_SCALE=2, 60fps cap, fullscreen, offline.
+- Defaults: MW2_RENDER=960x540, MW2_SCALE=2, 60fps cap, fullscreen, offline,
+  1536MiB frame arena and private `ps5-prompts` mod. Full-map arena acceptance remains pending.
   This is upstream's1920x1080 render preset, not a 1920x1080 guest EDRAM size.
   `/data/mw2-ps5/.env` can override rendering defaults before workers start.
   Network selection is forced offline for this build.
@@ -143,3 +145,8 @@ For menu automation, verify a global-menu transition before sending simultaneous
 presses for allfour clients; otherwise later presses may operate the next menu.
 Frame reports now include nearest-rank p50/p95/p99 upperbounds at0.1ms resolution.
 An infinite bound means that percentile exceeds999.9ms; it is not clamped.
+
+MVP staging requires `--prompts-dir` pointing to a verified private output of
+`ps5/assets/build-prompts.py`. It packages all three modified fastfiles under
+`mods/ps5-prompts`; original game assets remain unchanged. Staging verifies
+input/output hashes, but does not certify native icon or performance acceptance.

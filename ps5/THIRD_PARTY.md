@@ -6,8 +6,7 @@ content and title-update files are private inputs and are not source deliverable
 
 - MW2: PaulCombal/mw2-recompiled, cea159bb9467b3dfe39d7675d7b94d1285465030.
   XenonRecomp-rs submodule: 64cecfb663653ec4c73643e5ccc9aeb3bed0bf2a.
-- PS5 link/startup approach: rimidalv333/longshot-oberon, local known-working
-  dependency artifact. `tools/link.sh` is adapted from its GPL-3.0-or-later
+- PS5 link/startup approach: rimidalv333/longshot-oberon. `tools/link.sh` is adapted from its GPL-3.0-or-later
   script; the combined work uses GPLv3. Original headers remain in dependencies.
 - PS5 SDL3 driver and patching approach: bystritskiy/speedbreaker-ps5,
   80676e487d8f06e43ee18067c2ed7760d3928f34. Vulkan glue declares MIT;
@@ -28,7 +27,8 @@ content and title-update files are private inputs and are not source deliverable
   licenses. Upstream archive provenance is retained in the private dependency;
   its old digest describes the unpatched archive. `dependencies.lock.json`
   gives the actual patched archive digest used here.
-- Payload SDK: copied privately from Longshot. RADV's build provenance names
+- Payload SDK: ps5-payload-dev/sdk. The copy used was a prebuilt artifact; RADV's
+  build provenance names
   b83202be73e930050e00de0f1b4d9ec46c0391bf; the SDK itself had no Git metadata.
   Do not infer a clean checkout from that statement. The lock pins all 2,855
   SDK artifact files, including PS5-specific ucontext and platform headers.

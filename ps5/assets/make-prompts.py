@@ -16,6 +16,11 @@ def icon(code,w,h):
   elif code==2:d.ellipse((cx-r,cy-r,cx+r,cy+r),outline=white,width=stroke)
   elif code==3:d.rectangle((cx-r,cy-r,cx+r,cy+r),outline=white,width=stroke)
   else:d.line([(cx,cy-r*1.15),(cx+r*1.05,cy+r*.85),(cx-r*1.05,cy+r*.85),(cx,cy-r*1.15)],fill=white,width=stroke,joint='curve')
+ elif code in (20,21,22,23):
+  # Four separate DualSense direction buttons; highlight the indicated direction.
+  for direction,box in [('up',(.38,.08,.62,.38)),('down',(.38,.62,.62,.92)),('left',(.08,.38,.38,.62)),('right',(.62,.38,.92,.62))]:
+   selected=direction=={20:'up',21:'down',22:'left',23:'right'}[code]
+   d.rounded_rectangle(tuple(v*(W if i%2==0 else H) for i,v in enumerate(box)),radius=s,fill=white if selected else dark,outline=edge,width=s)
  elif code==14:
   d.rounded_rectangle((m,m,W-m,H-m),radius=2*s,fill=dark,outline=edge,width=s)
   for y in [.33,.5,.67]:d.line((W*.28,H*y,W*.72,H*y),fill=white,width=2*s)

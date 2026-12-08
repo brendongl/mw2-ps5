@@ -8,7 +8,7 @@
 #     -DPS5_PAYLOAD_SDK=<sdk root>
 #
 # Compiles only: the objects are linked with RADV and signed by
-# port/ps5/tools/link.sh (port/ps5/README.md).
+# port/ps5/tools/link.sh (ps5/DEVELOPMENT.md).
 set(CMAKE_SYSTEM_NAME FreeBSD)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

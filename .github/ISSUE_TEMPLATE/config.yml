@@ -1,3 +1,5 @@
-# Every issue starts from issue.md, whose text sends crashes, glitches and
-# performance problems to the launcher's REPORT A BUG.
 blank_issues_enabled: false
+contact_links:
+  - name: A problem that also happens in the PC build
+    url: https://github.com/PaulCombal/mw2-recompiled/issues
+    about: This fork only adds the PS5 platform layer. Game and renderer problems that the PC build shares belong upstream.

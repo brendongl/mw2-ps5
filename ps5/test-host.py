@@ -6,7 +6,7 @@ ROOT=P.parent
 OUT=P/'out'
 SDL=OUT/'sdl-host/libSDL3.a'
 if not SDL.exists():
-    raise SystemExit('Build the headless host SDL first (see ps5/README.md).')
+    raise SystemExit('Build the headless host SDL first (see ps5/DEVELOPMENT.md).')
 results=[]
 def run(args):
     result=subprocess.run(list(map(str,args)),cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)

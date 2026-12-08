@@ -1,0 +1,47 @@
+name: PS5 problem
+description: A crash, a glitch, slow play, a controller or a save problem on the console.
+labels: [ps5]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach game files**: no ISO, no `.xex`, `.ff` or `.pak`, no `eboot.bin`, no staged folder. Issues that contain them are deleted.
+        Logs are fine. They hold no game content.
+  - type: input
+    id: console
+    attributes:
+      label: Console and firmware
+      placeholder: "PS5 CFI-1218A, firmware 12.20"
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit you built
+      description: "`git rev-parse HEAD`. Say if you used `bootstrap.py --unpinned`."
+    validations:
+      required: true
+  - type: dropdown
+    id: players
+    attributes:
+      label: Players
+      options: ["1", "2", "3", "4"]
+    validations:
+      required: true
+  - type: input
+    id: map
+    attributes:
+      label: Map and game mode
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Attach `/data/mw2-ps5/latest.log`, and `faults.log` and `startup.log` from the same folder after a crash or a failed start.
+    validations:
+      required: true

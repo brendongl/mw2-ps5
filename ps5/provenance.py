@@ -2,7 +2,7 @@
 import hashlib,pathlib,subprocess,json
 P=pathlib.Path(__file__).resolve().parent
 ROOT=P.parent
-CODE={'.rs','.c','.cpp','.h','.toml','.json','.py','.sh','.cmake','.lock'}
+CODE={'.rs','.c','.cpp','.h','.toml','.json','.py','.sh','.cmake','.lock','.tsv'}
 def sha(path):
  with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
 def source_files():

@@ -1,137 +1,135 @@
-<p align="center">
-  <img src="docs/images/readme/hero.svg" width="100%" alt="Modern Warfare 2, recompiled">
-</p>
+# MW2 Recompiled — native PS5 port
 
-<p align="center">
-  <b>Call of Duty: Modern Warfare 2 (2009) for the Xbox 360, recompiled for Linux and Windows.</b><br>
-  The game's code is recompiled ahead of time, and its console graphics are translated for PC as it plays.<br>
-  No game files are included. You need your own disc.
-</p>
+Call of Duty: Modern Warfare 2 (2009, Xbox 360) multiplayer, running as a native
+PlayStation 5 homebrew application with four-player split screen.
 
-<p align="center">
-  <a href="../../releases/latest"><img src="docs/images/readme/download.svg" alt="Download the latest release"></a><br>
-  <sub>— or —</sub><br><br>
-  <a href="https://recomplauncher.com/game/mw2-recompiled"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="36"></picture></a>
-  <a href="https://quiverlauncher.com/apps/call-of-duty-modern-warfare-2-mw2-recompiled"><img alt="Get it on Quiver" src="docs/images/readme/quiver.svg" height="36"></a>
-</p>
+This is a port of [PaulCombal/mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled),
+which recompiles the Xbox 360 game ahead of time and translates its graphics to
+Vulkan. All of the hard work is theirs. This fork adds a PS5 platform layer:
+startup, memory, display, audio, controllers, saves and packaging. The upstream
+README is kept as [README.upstream.md](README.upstream.md).
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/readme/multiplayer-menu.jpg" alt="The multiplayer menu"></td>
-    <td width="50%"><img src="docs/images/readme/split-screen.jpg" alt="Four players in split screen on Afghan"></td>
-  </tr>
-</table>
+**This repository contains no game.** There is no game code, no game data and no
+ready-made build here, and there never will be. You build it yourself from an
+Xbox 360 disc you own. See [Legal](#legal).
 
-<a id="features" href="#features"><img src="docs/images/readme/h-features.svg" alt="Features" height="56"></a>
+## Status
 
-<img src="docs/images/readme/features.svg" width="100%" alt="60 fps or more; up to 4K, 16:9, 16:10 or 4:3; 1 to 4 players in split screen; Steam invites; online play, opt-in; PC custom maps (beta)">
+Development build, tested on one console: a base PS5 (CFI-1218A) on firmware 12.20.
 
-- **Campaign and multiplayer**, with split screen for up to four controllers.
-- **Online with friends**: private matches and system link, through Steam invites or on your local network.
-- **Sharper than the console**: any window size or fullscreen; drawn at 720p, 1080p, 1440p or 4K, in 16:9, 16:10 or 4:3 (down to 640x480 for a CRT TV); antialiasing up to 8x; 16x texture filtering; sharper shadows; wider field of view.
-- **Your profiles**: set your rank and prestige, unlock everything, open any mission.
-- **Custom maps (beta)**: maps made for the PC game, converted by the launcher.
-- **Xbox 360-style controllers**, with rumble.
-
-Not supported: ranked playlists, matchmaking without a [server](#online), and keeping a match going when its host crashes or loses the connection.
-
-<a id="requirements" href="#requirements"><img src="docs/images/readme/h-requirements.svg" alt="Requirements" height="56"></a>
-
-| You need | |
+| | |
 |---|---|
-| **Game** | an ISO of the Xbox 360 disc, version 1.0.557: the USA/Europe or the Spanish one. The launcher checks it and downloads title update 6 itself. |
-| **System** | Linux or Windows, 64-bit, with a processor that has SSE4.2 (Intel since 2008, AMD since 2011) |
-| **Graphics** | Vulkan 1.2 |
-| **Disk** | 8 GB |
-| **Controller** | required to play; the keyboard covers the menus |
+| Mode | Offline multiplayer, 1 to 4 players in split screen |
+| Picture | 1920×1080 output; the game renders at 960×540 and is scaled 2×, upstream's 1080p preset |
+| Frame rate | 60 fps target, no frame generation. Measured results below |
+| Controllers | One DualSense per signed-in PS5 user, up to four |
+| Prompts | Xbox button icons and controller diagrams replaced with PlayStation ones |
+| Saves | Ranks, stats and settings per player, kept across updates |
+| Not included | Campaign, Spec Ops, online, LAN, bots, DLC maps |
 
-<a id="install" href="#install"><img src="docs/images/readme/h-install.svg" alt="Install" height="56"></a>
+### Measured on the console
 
-1. **Download** it for your system from the [releases](../../releases/latest), and extract it anywhere.
-2. **Install**: start `mw2-launcher`, choose INSTALL GAME and pick your ISO. The game is copied into `game/` and updated to title update 6.
-3. **Play**: PLAY CAMPAIGN or PLAY MULTIPLAYER. (`mw2-sp` and `mw2-mp` start the game directly.)
+All runs are four players, 1920×1080, scripted controller input, no screen capture.
 
-<a id="launcher" href="#launcher"><img src="docs/images/readme/h-launcher.svg" alt="The launcher" height="56"></a>
-
-| Screen | |
+| Run | Result |
 |---|---|
-| **PROFILES** | rename yourself or switch profile; set the multiplayer rank and prestige; unlock everything; open the campaign's and Special Ops' missions |
-| **GRAPHICS** | fullscreen, aspect ratio, resolution, stretching, antialiasing, texture filtering, shadows, frame rate limit and field of view (below) |
-| **NETWORK** | how the multiplayer reaches other players: NONE (this PC only), LAN, SERVER or STEAM ([below](#online)) |
-| **MAPS** *(beta)* | ADD MAP converts a map made for the PC game (IW4x). It then shows in a private match under BONUS MAPS. PC GAME points at your copy of the PC game, which such maps borrow pictures and sounds from; it is found on Steam by itself. Some maps don't convert yet, and some that do don't play. |
-| **MODS** | installs a curated mod (BROWSE), adds one from its zip file or web address, and turns mods on or off; online, a copy with mods plays only with players who have the same ones ([docs/mods.md](docs/mods.md)) |
-| **CHECK FOR UPDATES** | installs a newer release over this one |
-| **REPORT A BUG** | runs the game once with its log kept, writes a report and opens a new issue with your system filled in |
+| Rust, 5 minutes | 59.9 fps, 96.7% of frames within 17.5 ms, longest frame 69 ms |
+| Rust then Terminal, 6 minutes, two full matches | 59.6 fps, 99% of frames within 21.5 ms |
+| Highrise, two players | 59.8 fps |
+| Derail, four players | about 56 fps: **below target** |
+| All 16 base maps in one 25-minute session | every map loaded and played, no crash, 57.8 fps average |
+<!-- SOAK-RESULT -->
 
-| Graphics | As on the console | Also |
-|---|---|---|
-| FULLSCREEN | | `F8` in the game |
-| ASPECT RATIO | 16:9 | 16:10, 4:3 |
-| RESOLUTION | 720p | 1080p, 1440p, 4K, or their 16:10 sizes (faster graphics cards); 640x480 to 2880x2160 in 4:3 |
-| STRETCH | off, black bars on a screen of another shape | on, the picture fills it (for a CRT TV) |
-| ANTIALIASING | 2x | 4x, 8x, off |
-| ANISOTROPY | 1x to 4x | 2x to 16x at least (sharper ground and walls at a slant) |
-| SHADOWS | console | 2x, 3x, 4x (smoother shadow edges; faster graphics cards) |
-| FPS LIMIT | 60 | higher, or none |
-| FOV | 65 | up to 120 |
+### Known problems and untested things
 
-<a id="keyboard" href="#keyboard"><img src="docs/images/readme/h-keyboard.svg" alt="Keyboard" height="56"></a>
+- **Large maps do not hold 60 fps with three or four players.** Derail is the
+  worst one measured. The cost is on the CPU side of the renderer, not the GPU.
+- **Four physical controllers have not been tested together.** One physical
+  DualSense has been played as player 1. Players 2 to 4 were driven by test scripts.
+- **Rumble and reconnecting a controller mid-match** are implemented and pass the
+  host tests, but nobody has tried them on a console.
+- **Changing a player's settings and reading them back after a restart** is untested.
+  Ranks and stats are tested.
+- **Other consoles and firmware versions** are untested.
+- The Xbox button names in a few text strings may remain. Report any you see.
 
-| Key | Does |
-|---|---|
-| arrows, `Enter`, `Esc` | d-pad, Start, Back |
-| `Z` `X` `C` `V` | A B X Y |
-| `Q` `E` | bumpers |
-| `F8` | fullscreen |
-| `F6` | invite friends |
-| `Home` | the guide (the controller's Guide button): what you are playing, friends, quit |
+## What you need
 
-<a id="online" href="#online"><img src="docs/images/readme/h-online.svg" alt="Online" height="56"></a>
+- A PS5 that already runs homebrew, with directory titles under `/data/homebrew`
+  (for example etaHEN with ShadowMountPlus) and a way to copy files to it.
+  This project does not help with any of that.
+- An Xbox 360 disc of Modern Warfare 2 that you own, dumped to an ISO: the
+  USA/Europe disc, version 1.0.557, the one upstream supports.
+- Title update 6 for that disc.
+- A Linux x86-64 PC with about 30 GB free.
+- One PS5 user signed in per controller.
 
-Everyone runs `mw2-mp` from the same release, with the same NETWORK chosen in the launcher.
+## Building
 
-**Steam.** With Steam running, the game shows as *Spacewar*. SYSTEM LINK lists the games every Steam player hosts, worldwide, and anyone can join yours. For a game among friends, host PLAY ONLINE → PRIVATE MATCH and choose *Invite friends* (or press `F6`): it lists your Steam friends who are playing. Your friend accepts in Steam's chat while their game is running. Other players see your Steam name. Without Steam running, it plays as LAN.
+The full walk-through is in [ps5/BUILDING.md](ps5/BUILDING.md). In short:
 
-**Server.** Everyone on the same server sees each other's games in SYSTEM LINK, can join each other's private matches, and finds games together with FIND GAME, from anywhere. Whoever hosts a match plays in it. Enter the server's address and password under NETWORK; nobody but the server's owner needs to open a port. To run one, see [docs/relay.md](docs/relay.md).
+```
+git clone --recursive https://github.com/brendongl/mw2-ps5 && cd mw2-ps5
+cargo +1.97.1 xtask recompile --title mp --release --iso <your.iso> --tu <TU6>
+python3 ps5/bootstrap.py --unpinned --sdk-source <sdk> --vulkan-source <PS5_Vulkan> --radv-archive <libvulkan_radeon.ps5.a>
+python3 ps5/build-sdl.py
+python3 ps5/check-abi.py
+python3 ps5/assets/build-prompts.py --out <fresh-directory>
+python3 ps5/build.py
+python3 ps5/stage.py --prompts-dir <that-directory>
+```
 
-**LAN.** SYSTEM LINK finds games on the network by itself. In a private match, the lobby's *Invite friends* invites everyone on the network; start the others with `MW2_LAN_ACCEPT=1`. Two copies of `mw2-mp` on one PC can play a system link match, each with the controller that chose SYSTEM LINK in it.
+The result is a folder named after the build. Copy it to the console as
+`/data/homebrew/PPSA93342`. It holds your game data, so do not share it.
 
-Everyone must have the same release: the launcher updates it. Another release's games don't show in SYSTEM LINK, and joining one says *Server is a different version*.
+## Playing
 
-<a id="safety" href="#safety"><img src="docs/images/readme/h-safety.svg" alt="Playing online safely" height="56"></a>
+- Start the tile. Player 1 is the PS5 user who started it.
+- Each further player signs in to their own PS5 user (a guest works) with
+  their controller, then joins from the game's split-screen menu.
+- Touchpad click is the Xbox **Back** button; Options is **Start**. Press both
+  together for the game's own profile screen (the PS button belongs to the console).
+- Saves, settings and logs live in `/data/mw2-ps5`. Replacing the app does not touch them.
 
-The known security bugs in the game's 2009 network code are fixed ([docs/security.md](docs/security.md)). It is still old code: play online only with people you trust.
+## Reporting a problem
 
-- **Steam**: anyone on Steam can join a SYSTEM LINK game you host, and can reach your game while you host one. While you look for games in SYSTEM LINK, any game listed there can answer. Otherwise the game ignores traffic from anyone not in your lobby, and a private match is always among friends.
-- **Server**: anyone on the server can join your games. The server sees all the traffic; the other players don't see your address.
-- **LAN**: anyone on the same network can reach the game.
+Open an issue using the template. Attach `/data/mw2-ps5/latest.log` and, after a
+crash, `/data/mw2-ps5/faults.log`, and say which console model and firmware.
+Never attach game files, your ISO or a built `eboot.bin`.
 
-<a id="settings" href="#settings"><img src="docs/images/readme/h-settings.svg" alt="Settings" height="56"></a>
+If the problem also happens in upstream's PC build, report it
+[upstream](https://github.com/PaulCombal/mw2-recompiled/issues) instead.
 
-What the launcher sets is kept in a file named `.env` beside the executables, one setting per line. Environment variables work too.
+## Legal
 
-| Setting | |
-|---|---|
-| `MW2_FULLSCREEN=1` | FULLSCREEN |
-| `MW2_RENDER=<w>x<h>`, `MW2_SCALE=<2 or 3>` | ASPECT RATIO and RESOLUTION |
-| `MW2_STRETCH=1` | STRETCH |
-| `MW2_MSAA=<n>`, `MW2_NO_MSAA=1` | ANTIALIASING |
-| `MW2_ANISOTROPY=<2 to 16>` | ANISOTROPY |
-| `MW2_SHADOW_SCALE=<2 to 4>` | SHADOWS |
-| `MW2_FPS_LIMIT=<n>` | FPS LIMIT; 0 is no limit |
-| `MW2_FOV=<65 to 120>` | FOV |
-| `MW2_MODS=<folder>[:sp\|:mp],...` | MODS: the mods that are on, folders in `mods/` beside the executables, each for the campaign, the multiplayer or both |
-| `MW2_NO_AUDIO=1` | no sound |
-| `MW2_LOG_FILE=mw2.log` | keeps the log, to attach to a bug report |
+- **No game content is distributed here**: no executables, no assets, no
+  recompiled game code, no title update. The build reads them from your own
+  disc on your own machine. Do not post them in issues or pull requests.
+- You need to own the game. Dumping your own disc and running homebrew on your
+  own console may be restricted where you live; that is yours to check.
+- The tools that redraw the button prompts generate original artwork and patch
+  your own copy of the game's files locally. The patched files are game data too.
+- This project is not affiliated with, endorsed by or supported by Activision,
+  Infinity Ward, Sony Interactive Entertainment or Microsoft. All trademarks
+  belong to their owners.
+- No Sony SDK or other proprietary code is included. The build uses the public
+  toolchains listed in [ps5/THIRD_PARTY.md](ps5/THIRD_PARTY.md).
 
-Saves are in `saves/` beside the executables.
+## License and credits
 
-<a id="developers" href="#developers"><img src="docs/images/readme/h-developers.svg" alt="Developers" height="56"></a>
+GPL-3.0-only, the same as upstream. See [LICENSE](LICENSE).
 
-Building, the source layout and how the runtime works: [docs/building.md](docs/building.md), [docs/runtime.md](docs/runtime.md), [docs/switches.md](docs/switches.md) and the rest of [docs/](docs/).
+- [PaulCombal/mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled) and
+  [XenonRecomp-rs](https://github.com/PaulCombal/XenonRecomp-rs): the game port itself.
+- [mihawk-99/PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and
+  [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa): Vulkan (RADV) on the PS5.
+- [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk): the toolchain.
+- [bystritskiy/speedbreaker-ps5](https://github.com/bystritskiy/speedbreaker-ps5):
+  the SDL3 PS5 video and audio drivers this port's are adapted from.
+- [rimidalv333/longshot-oberon](https://github.com/rimidalv333/longshot-oberon):
+  the native link and startup approach.
+- [elripalda/svr2011-ps5](https://github.com/elripalda/svr2011-ps5) and
+  [neokuze/ps5-rust](https://github.com/neokuze/ps5-rust): references for
+  four-user input and for Rust on the PS5.
 
-<a id="license" href="#license"><img src="docs/images/readme/h-license.svg" alt="License" height="56"></a>
-
-[GPL-3.0-only](LICENSE) (`SPDX-License-Identifier: GPL-3.0-only`). It covers this project's own code: the runtime, tools, patches and build files. It grants nothing for the game: Activision's code and data, and the Rust generated from the game's executables, are not part of this repository and not under this license.
-
-No game code or data is included; the builds only run with files from your own disc. Not affiliated with Activision, Infinity Ward, Microsoft or Valve.
+Exact revisions are in [ps5/THIRD_PARTY.md](ps5/THIRD_PARTY.md).
