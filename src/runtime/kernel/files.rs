@@ -68,7 +68,7 @@ impl Drop for File {
         // NT has no delete call of its own: a caller marks the file and the deletion
         // happens when the last handle goes.
         if open.delete_on_close {
-            let _ = if self.path.is_dir() { fs::remove_dir_all(&self.path) } else { fs::remove_file(&self.path) };
+            let _ = if self.path.is_dir() { crate::runtime::platform::remove_dir_all(&self.path) } else { fs::remove_file(&self.path) };
         }
     }
 }

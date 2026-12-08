@@ -34,6 +34,17 @@ pub fn state_path(relative: &str) -> std::path::PathBuf {
     { std::path::PathBuf::from(relative) }
 }
 
+#[cfg(target_vendor = "sie")]
+#[path = "ps5/fs.rs"]
+mod native_fs;
+
+pub fn remove_dir_all(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(target_vendor = "sie")]
+    { native_fs::remove_dir_all(path) }
+    #[cfg(not(target_vendor = "sie"))]
+    { std::fs::remove_dir_all(path) }
+}
+
 /// A path as a C string has it: UTF-8 on Windows, the system's bytes elsewhere.
 pub fn path(text: &CStr) -> std::path::PathBuf {
     #[cfg(not(windows))]

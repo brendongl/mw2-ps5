@@ -23,6 +23,8 @@ with tempfile.TemporaryDirectory(prefix='mw2-ps5-host-') as tmp:
     (include/'kernel.h').write_text('#include <stdint.h>\n#include <stddef.h>\n'+'\n'.join(declarations))
     run(['rustc','+1.97.1','--edition=2024','--test',ROOT/'src/runtime/frame_times.rs','-o',T/'frame-times-test'])
     results.append({'test':'frame-time-quantiles','output':run([T/'frame-times-test']).strip(),'passed':True})
+    run(['rustc','+1.97.1','--edition=2024',P/'tests/fs.rs','-o',T/'fs-test'])
+    results.append({'test':'native-filesystem','output':run([T/'fs-test',T]).strip(),'passed':True})
     flags=['-O2','-g','-UNDEBUG','-fsanitize=address,undefined']
     run(['clang-18',*flags,P/'tests/display_mode_test.c','-o',T/'display-test'])
     results.append({'test':'display-mode','output':run([T/'display-test']).strip(),'passed':True})

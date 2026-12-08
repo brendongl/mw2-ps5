@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 
 const ERROR_FILE_NOT_FOUND: u32 = 0x0002;
 const ERROR_PATH_NOT_FOUND: u32 = 0x0003;
+const ERROR_ACCESS_DENIED: u32 = 0x0005;
 const ERROR_INVALID_PARAMETER: u32 = 0x0057;
 const ERROR_ALREADY_EXISTS: u32 = 0x00B7;
 pub const ERROR_DEVICE_NOT_CONNECTED: u32 = 0x048F;
@@ -163,7 +164,10 @@ kernel_import!(XamContentCreateEx, |ctx, memory| {
         _ => ERROR_SUCCESS,
     };
     if result == ERROR_SUCCESS && clear && existed {
-        let _ = fs::remove_dir_all(&package);
+        if let Err(error) = crate::runtime::platform::remove_dir_all(&package) {
+            log_kernel!("content: could not empty %s: %s", path_text(&package).as_c_str(), c_string(error.to_string().as_bytes()).as_c_str());
+            result = ERROR_ACCESS_DENIED;
+        }
     }
     if result == ERROR_SUCCESS && fs::create_dir_all(&package).is_err() && !package.is_dir() {
         result = ERROR_PATH_NOT_FOUND;
@@ -231,7 +235,7 @@ kernel_import!(XamContentDelete, |ctx, memory| {
     if !file.is_empty() {
         let package = package_of(&file);
         if package.is_dir() {
-            result = if fs::remove_dir_all(&package).is_ok() { ERROR_SUCCESS } else { ERROR_PATH_NOT_FOUND };
+            result = if crate::runtime::platform::remove_dir_all(&package).is_ok() { ERROR_SUCCESS } else { ERROR_PATH_NOT_FOUND };
             if result == ERROR_SUCCESS {
                 log_kernel!("content: deleted %s", path_text(&package).as_c_str());
             }
