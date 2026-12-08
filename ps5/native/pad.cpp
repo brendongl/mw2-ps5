@@ -106,6 +106,9 @@ bool SDLCALL rumble(void* user,Uint16 low,Uint16 high) {
 }
 extern "C" int mw2_ps5_pads_init(void) {
     if(initialized) return 0;
+    // SDL's offscreen window never gets desktop keyboard focus. ScePad owns
+    // console focus; allow its state through SDL's otherwise silent focus filter.
+    if(!SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1")) return -1;
     sceUserServiceInitialize(nullptr); scePadInit();
     // Fixed virtual IDs prevent SDL's enumeration order from shifting P3 into P2
     // when P2 disconnects. Rust tests physical connectivity before opening a pad.

@@ -106,7 +106,11 @@ static uint64_t now=0;
 static void tick() {now+=1001;mw2_ps5_pads_poll_at(now);SDL_UpdateGamepads();SDL_PumpEvents();}
 int main() {
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI,"0");
-    assert(SDL_Init(SDL_INIT_GAMEPAD));
+    // Native rendering owns VideoOut, while SDL has an unfocused offscreen window.
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+    assert(SDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_VIDEO));
+    SDL_Window* window=SDL_CreateWindow("native pad regression",640,480,SDL_WINDOW_HIDDEN);
+    assert(window && SDL_GetKeyboardFocus()==nullptr);
     for(int i=0;i<4;++i) {g_users[i]=(i+1)*10;g_live[i]=true;g_buttons[i]=0x1000u<<i;}
     g_borrowed[3]=true;
     assert(mw2_ps5_pads_init()==0);
@@ -142,6 +146,7 @@ int main() {
     CHECK(g_closes[3]==0,"never close borrowed handle");
     for(auto p:pads) SDL_CloseGamepad(p);
     mw2_ps5_pads_shutdown();
+    SDL_DestroyWindow(window);
     for(int i=0;i<3;++i) CHECK(!g_open[i],"owned handle released");
     CHECK(g_closes[3]==0,"borrowed handle preserved on shutdown");
     // No controller at boot must still recover when a player connects later.
@@ -150,7 +155,8 @@ int main() {
     for(int i=0;i<4;++i) CHECK(!mw2_ps5_pad_id(i),"absent at boot");
     g_live[2]=true;tick();CHECK(mw2_ps5_pad_id(2)!=0,"late connection after empty boot");
     CHECK(!mw2_ps5_pad_id(0) && !mw2_ps5_pad_id(1),"no phantom pads");
-    mw2_ps5_pads_shutdown();SDL_Quit();
+    mw2_ps5_pads_shutdown();
+    SDL_DestroyWindow(window);SDL_Quit();
     printf("four-pad bridge: %d failures (real SDL, mocked PS5 APIs)\n",g_failures);
     return g_failures?1:0;
 }

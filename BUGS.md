@@ -15,3 +15,9 @@
 - **Cause:** Native FreeBSD-style FIONBIO and F_SETFL fail EACCES. Upstream discarded nonblocking setup errors, leaving a blocking socket even in offline mode.
 - **Fix:** Native SO_NBIO socket option, shared with the ABI probe; propagate setup errors in bind/lazy creation/connect/ioctl. Desktop retains its standard-library implementation.
 - **Verified:** Bounded native probe e5ac5520d55f confirms empty receive returns WouldBlock, real loopback data arrives and SO_NBIO works with standard receive. Updated game4a3bfefcb9b8 renders the native1920x1080 multiplayer menu. Shared-code probe4c6e028d4a75 passes empty receive, real packet/source and blocking-mode restoration. Its earlier immediate receive assertion raced asynchronous UDP delivery; bounded polling corrected the test. Gameplay remains unverified.
+
+## 2026-12-08: Offscreen SDL focus discarded controller state
+- **Symptom:** Native pad open/read/connected succeeded, but menu button presses had no effect.
+- **Cause:** SDL suppresses joystick events when a window exists without keyboard focus. The native offscreen window never receives desktop focus. Original host test had no window, hiding this condition.
+- **Fix:** Set SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS in native pad initialization; console focus remains owned by ScePad.
+- **Verified:** New real-SDL offscreen-window regression failed8 button/reconnect checks before the fix, passes all after. All four host suites pass. Native0bf42993fd8f built/audited; hardware input verification pending.
