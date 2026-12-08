@@ -38,12 +38,15 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
 | Highrise, two players | 59.8 fps |
 | Derail, four players | about 56 fps: **below target** |
 | All 16 base maps in one 25-minute session | every map loaded and played, no crash, 57.8 fps average |
-<!-- SOAK-RESULT -->
+| 65-minute soak, Terminal, Rust, Estate, Afghan in one session | no crash, 57.9 fps average, 95% of frames within 21.4 ms, 99% within 25.5 ms, longest frame 172 ms, no audio drops |
 
 ### Known problems and untested things
 
 - **Large maps do not hold 60 fps with three or four players.** Derail is the
   worst one measured. The cost is on the CPU side of the renderer, not the GPU.
+- **Memory over long sessions is not characterised.** Free memory bottomed out at
+  5.3 GB of 11.7 GB during the 65-minute soak, against about 7 GB in five-minute
+  runs. Whether it keeps falling over several hours is unknown.
 - **Four physical controllers have not been tested together.** One physical
   DualSense has been played as player 1. Players 2 to 4 were driven by test scripts.
 - **Rumble and reconnecting a controller mid-match** are implemented and pass the
