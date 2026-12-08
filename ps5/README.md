@@ -1,7 +1,8 @@
 # MW2 native PS5 development port
 
 This builds a native PS5 BigApp, not a Linux application. It is **not a verified
-PS5 game release**. No console has run this build. 1080p/60 and four-player console
+PS5 game release**. The native ABI probe passes on FW12.20, and the game reaches
+Vulkan/AudioOut initialization; visible gameplay is still under investigation. 1080p/60 and four-player console
 play remain acceptance gates. Offline versus is the MVP; campaign, online play,
 new textures, PS glyphs, ultrawide and frame generation are outside this build.
 
@@ -79,6 +80,8 @@ are not a prediction of PS5 performance.
   This is upstream's1920x1080 render preset, not a 1920x1080 guest EDRAM size.
   `/data/mw2-ps5/.env` can override rendering defaults before workers start.
   Network selection is forced offline for this build.
+- Native titles on FW12.20 reject `chdir`; state paths are absolute.
+  `startup.log` records native setup before the Rust log opens.
 - `latest.log` contains build/runtime and device capability reports. `faults.log`
   records bounded signal/code/address/RIP/RSP/entry-anchor/build-ID lines without allocator or stdio
   locks in the handler. `probe.log` contains the separate ABI probe's outcome.
@@ -107,3 +110,10 @@ are not a prediction of PS5 performance.
    complete all base-map coverage and the one-hour soak in the parent TASKS.md.
 
 No frame generation, dynamic resolution or silent quality reduction is enabled.
+
+For bounded hardware diagnostics, `build.py --diagnostics` enables the upstream
+run deadline, engine/file/frame traces and a native wait-record watchdog. These
+71-hook builds are distinguished from64-hook release builds in provenance.
+The watchdog reports guest kernel/predicate waits and optionally captures native
+PC/registers plus bounded stack words with SIGUSR2. These are symbolizable
+candidates, not unwound backtraces; hardware/decode-samples.py checks the exact build.

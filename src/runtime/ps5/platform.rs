@@ -52,6 +52,16 @@ pub fn thread_clock() -> usize {
 pub fn thread_time(_clock: usize) -> Option<u64> {
     None
 }
+#[cfg(feature = "diagnostics")]
+pub fn thread_cpu_time() -> u64 {
+    let mut time: libc::timespec = unsafe { std::mem::zeroed() };
+    if unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut time) } != 0 {
+        static WARN: std::sync::Once = std::sync::Once::new();
+        WARN.call_once(|| crate::log::log_warn!("PS5 diagnostic thread CPU clock unavailable; CPU-time fields are unknown"));
+        return 0;
+    }
+    (time.tv_sec as u64).saturating_mul(1_000_000_000).saturating_add(time.tv_nsec as u64)
+}
 pub fn processor_load(_load: &mut Load) -> bool {
     false
 } // Unknown, not a fabricated measurement.

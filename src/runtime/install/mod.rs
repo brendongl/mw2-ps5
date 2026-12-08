@@ -46,7 +46,12 @@ fn c_text(text: impl Into<Vec<u8>>) -> CString {
 /// The folder a start runs in: the executable's for a player's start, which prepare
 /// moves to, and the current directory (empty) otherwise.
 pub fn folder(argc: i32) -> PathBuf {
+    #[cfg(target_vendor = "sie")]
+    { let _ = argc; platform::state_path("") }
+    #[cfg(not(target_vendor = "sie"))]
+    {
     if argc == 1 { executable_folder() } else { PathBuf::new() }
+    }
 }
 
 fn executable_folder() -> PathBuf {

@@ -28,7 +28,7 @@ pub const ERROR_DEVICE_NOT_CONNECTED: u32 = 0x048F;
 /// Where the saves and the profiles are: beside the runtime, not inside the game root,
 /// which is the disc.
 pub fn save_root() -> PathBuf {
-    PathBuf::from("saves")
+    crate::runtime::platform::state_path("saves")
 }
 
 /// The one storage device this runtime offers. The title takes the id from the device

@@ -25,6 +25,15 @@ pub struct MemoryState {
 
 pub use system::*;
 
+/// Runtime-owned state is outside the immutable title mount on native PS5.
+/// Native titles cannot rely on chdir; desktop development keeps its cwd policy.
+pub fn state_path(relative: &str) -> std::path::PathBuf {
+    #[cfg(target_vendor = "sie")]
+    { std::path::Path::new("/data/mw2-ps5").join(relative) }
+    #[cfg(not(target_vendor = "sie"))]
+    { std::path::PathBuf::from(relative) }
+}
+
 /// A path as a C string has it: UTF-8 on Windows, the system's bytes elsewhere.
 pub fn path(text: &CStr) -> std::path::PathBuf {
     #[cfg(not(windows))]

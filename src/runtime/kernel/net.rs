@@ -25,6 +25,10 @@ use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
+#[cfg(target_vendor = "sie")]
+#[path = "../ps5/net.rs"]
+mod native_socket;
+
 // The title tests these as a bitfield.
 const XNET_GET_XNADDR_STATIC: u32 = 0x0000_0004;
 const XNET_GET_XNADDR_ETHERNET: u32 = 0x0000_0002;
@@ -67,11 +71,17 @@ enum Host {
 }
 
 impl Host {
-    fn set_nonblocking(&self, non_blocking: bool) {
-        let _ = match self {
+    fn set_nonblocking(&self, non_blocking: bool) -> io::Result<()> {
+        #[cfg(target_vendor = "sie")]
+        { match self {
+            Host::Datagram(socket) => native_socket::set_nonblocking(socket, non_blocking),
+            Host::Stream(stream) => native_socket::set_nonblocking(stream, non_blocking),
+        } }
+        #[cfg(not(target_vendor = "sie"))]
+        { match self {
             Host::Datagram(socket) => socket.set_nonblocking(non_blocking),
             Host::Stream(stream) => stream.set_nonblocking(non_blocking),
-        };
+        } }
     }
 }
 
@@ -155,11 +165,11 @@ fn host_of(handle: u32) -> Option<io::Result<Arc<Host>>> {
     if socket.stream {
         return Some(Err(io::Error::from(io::ErrorKind::NotConnected)));
     }
-    Some(UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0)).map(|made| {
+    Some(UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0)).and_then(|made| {
         let host = Arc::new(Host::Datagram(made));
-        host.set_nonblocking(socket.non_blocking);
+        host.set_nonblocking(socket.non_blocking)?;
         socket.host = Some(host.clone());
-        host
+        Ok(host)
     }))
 }
 
@@ -597,7 +607,9 @@ kernel_import!(NetDll_bind, |ctx, memory| {
         match UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::from(ina), port)) {
             Ok(made) => {
                 let host = Host::Datagram(made);
-                host.set_nonblocking(socket.non_blocking);
+                if let Err(error) = host.set_nonblocking(socket.non_blocking) {
+                    return fail(ctx, host_error(&error));
+                }
                 socket.host = Some(Arc::new(host));
             }
             Err(error) => {
@@ -641,13 +653,14 @@ kernel_import!(NetDll_connect, |ctx, memory| {
         // error. The standard library cannot leave a connection pending.
         Err(io::Error::from(if cfg!(windows) { io::ErrorKind::WouldBlock } else { io::ErrorKind::Other }))
     } else if stream {
-        TcpStream::connect(to).map(|made| {
+        TcpStream::connect(to).and_then(|made| {
             let mut held = sockets();
             if let Some(socket) = held.table.get_mut(&handle) {
                 let host = Host::Stream(made);
-                host.set_nonblocking(socket.non_blocking);
+                host.set_nonblocking(socket.non_blocking)?;
                 socket.host = Some(Arc::new(host));
             }
+            Ok(())
         })
     } else {
         match host_of(handle) {
@@ -672,10 +685,13 @@ kernel_import!(NetDll_ioctlsocket, |ctx, memory| {
     let mut held = sockets();
     let Some(socket) = held.table.get_mut(&handle) else { return fail(ctx, WSAENOTSOCK) };
     if command == FIONBIO {
-        socket.non_blocking = argument != 0 && memory.u32_at(argument) != 0;
+        let non_blocking = argument != 0 && memory.u32_at(argument) != 0;
         if let Some(host) = &socket.host {
-            host.set_nonblocking(socket.non_blocking);
+            if let Err(error) = host.set_nonblocking(non_blocking) {
+                return fail(ctx, host_error(&error));
+            }
         }
+        socket.non_blocking = non_blocking;
     }
     ctx.r3.u64 = 0;
 });

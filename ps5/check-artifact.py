@@ -15,7 +15,13 @@ def symbols(path):
  return out
 archive=symbols(OUT/'rust.a'); final=symbols(elf)
 hooks=sorted(n for n,(_,kind) in archive.items() if kind=='T' and re.fullmatch(r'sub_[0-9A-F]{8}',n))
-assert len(hooks)==64,(len(hooks),'expected upstream MP TU6 release count')
+build=json.loads((OUT/'build-inputs.json').read_text())
+diagnostic=build['inputs'].get('native_diagnostics',False)
+# MP TU6 diagnostic hooks: replay recorder, predicate waits, four engine log
+# functions and Cbuf_AddText (src/title.toml and src/hooks/engine_log.rs).
+extra={'sub_820E4848','sub_823F0C80','sub_8227F448','sub_8227F540','sub_8227F5E0','sub_8227F708','sub_82275C60'}
+assert len(hooks)==(71 if diagnostic else 64),(len(hooks),'unexpected MP TU6 hook count')
+assert (extra.issubset(hooks) if diagnostic else not extra.intersection(hooks))
 linkmap=(OUT/'link/hookshot.map').read_text().splitlines()
 for name in hooks:
  assert name in final,'lost hook '+name

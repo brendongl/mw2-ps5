@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
+#include <climits>
 #include <mutex>
 
 extern "C" {
@@ -22,7 +24,7 @@ int scePadSetVibrationMode(int,int);
 namespace {
 struct Data { uint32_t buttons; uint8_t lx,ly,rx,ry,l2,r2; uint8_t reserved[66]; uint8_t connected; uint8_t tail[179]; };
 static_assert(sizeof(Data)==256 && offsetof(Data,connected)==76);
-struct Slot { int user=-1,handle=-1; bool owned=false,connected=false; SDL_JoystickID id=0; };
+struct Slot { int user=-1,handle=-1; bool owned=false,connected=false; SDL_JoystickID id=0; int last_open=INT_MIN,last_read=INT_MIN; };
 std::array<Slot,4> slots;
 std::mutex mutex;
 bool initialized=false;
@@ -35,12 +37,21 @@ void open(Slot& s) {
     if(s.user<0 || s.handle>=0) return;
     s.handle=scePadOpen(s.user,0,0,nullptr); s.owned=s.handle>=0;
     if(s.handle<0) s.handle=scePadGetHandle(s.user,0,0);
+    if(s.handle!=s.last_open) {
+        fprintf(stderr,"[ps5 pad] user=%d open=%d owned=%d\n",s.user,s.handle,s.owned);
+        s.last_open=s.handle;
+    }
     if(s.handle>=0) scePadSetVibrationMode(s.handle,2);
 }
 bool read(Slot& s,Data& d) {
     std::memset(&d,0,sizeof(d)); d.lx=d.ly=d.rx=d.ry=128;
     if(s.handle<0) return s.connected=false;
-    const bool ok=scePadReadState(s.handle,&d)>=0 && d.connected;
+    const int rc=scePadReadState(s.handle,&d);
+    const bool ok=rc>=0 && d.connected;
+    if(rc!=s.last_read || ok!=s.connected) {
+        fprintf(stderr,"[ps5 pad] user=%d read=%d connected=%u buttons=%08x\n",s.user,rc,d.connected,d.buttons);
+        s.last_read=rc;
+    }
     s.connected=ok;
     if(!ok) {close(s); std::memset(&d,0,sizeof(d)); d.lx=d.ly=d.rx=d.ry=128;}
     return ok;
@@ -56,13 +67,13 @@ void scan(uint64_t now) {
     // Reserve initial user's primary slot. Never move an existing owner on a reconnect.
     if(slots[0].user<0 && initial>=0 && (!listed || contains(users,initial))) {
         bool assigned=false; for(const auto& s:slots) assigned|=s.user==initial;
-        if(!assigned) slots[0].user=initial;
+        if(!assigned) {slots[0].user=initial;fprintf(stderr,"[ps5 pad] primary user=%d\n",initial);}
     }
     if(listed) for(int user:users.ids) {
         if(user<0) continue;
         bool assigned=false; for(const auto& s:slots) assigned|=s.user==user;
         if(assigned) continue;
-        for(auto& s:slots) if(s.user<0) {s.user=user;break;}
+        for(auto& s:slots) if(s.user<0) {s.user=user;fprintf(stderr,"[ps5 pad] extra user=%d\n",user);break;}
     }
     // A failed user enumeration does not sign anyone out or erase their identity.
     for(auto& s:slots) {open(s);Data data;read(s,data);}
