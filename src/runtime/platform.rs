@@ -114,7 +114,7 @@ pub fn exit_now(code: i32) -> ! {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_vendor = "sie")))]
 mod system {
     use super::*;
     use std::fs;
@@ -637,3 +637,7 @@ mod system {
         unsafe { VirtualProtect(address.cast(), len, protection, &mut was) != 0 }
     }
 }
+
+#[cfg(target_vendor = "sie")]
+#[path = "ps5/platform.rs"]
+mod system;

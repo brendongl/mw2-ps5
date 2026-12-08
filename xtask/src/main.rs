@@ -179,7 +179,10 @@ fn root() -> PathBuf {
 }
 
 fn jobs() -> String {
-    std::thread::available_parallelism().map_or(1, |jobs| jobs.get()).to_string()
+    std::env::var("CARGO_BUILD_JOBS").ok()
+        .and_then(|s| s.parse::<usize>().ok()).filter(|n| *n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |jobs| jobs.get()))
+        .to_string()
 }
 
 // A command, its program named in a failure.

@@ -26,7 +26,8 @@ mod title;
 extern crate ppc_recomp;
 
 // The C library's start calls this with the command line, as it would a C main.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_vendor = "sie", unsafe(export_name = "mw2_game_main"))]
+#[cfg_attr(not(target_vendor = "sie"), unsafe(no_mangle))]
 unsafe extern "C" fn main(argc: c_int, argv: *mut *mut c_char) -> c_int {
     runtime::clock::start();
     let arguments: Vec<&CStr> = (0..argc.max(0) as usize).map(|i| unsafe { CStr::from_ptr(*argv.add(i)) }).collect();

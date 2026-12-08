@@ -191,6 +191,8 @@ pub fn run(arguments: &[&CStr]) -> i32 {
 
     // Before any switch is read, the log's among them.
     let kept = settings::load(&install::folder(argc).join(".env"));
+    #[cfg(target_vendor = "sie")]
+    platform::apply_defaults();
     send_log_to_file();
     // The shader code's lines (shaders/) in this log, stamped as the rest.
     mw2_shaders::set_log(crate::log::write_bytes);
@@ -232,6 +234,13 @@ pub fn run(arguments: &[&CStr]) -> i32 {
         (image, game_root)
     };
 
+    #[cfg(target_vendor = "sie")]
+    log_info!("PS5 MP TU6 image SHA256: %s", crate::log::c_string(env!("MW2_IMAGE_SHA256")).as_c_str());
+    #[cfg(target_vendor = "sie")]
+    if mw2_install::crypto::sha256_hex(&image) != env!("MW2_IMAGE_SHA256") {
+        log_error!("PS5: executable image does not match this multiplayer build");
+        return 1;
+    }
     crash::install();
     // The game folder known before the service starts: Steam's start says which mods
     // are on (version::network), which are read from mods/ beside it once, at the first

@@ -92,6 +92,7 @@ fn windows_vulkan(out: &Path) {
 }
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(target_vendor, values(\"sie\"))");
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let root = manifest.parent().unwrap();
     println!("cargo:rustc-env=MW2_SHADER_BUILD={}", shader_build(root));

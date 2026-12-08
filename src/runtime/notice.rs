@@ -47,7 +47,10 @@ pub fn picture(window_height: u32, image: &mut Image) -> bool {
     };
     let (version, title, line): (u64, &[u8], &[u8]) = match notice {
         Notice::ModsOn => (1, b"You have mods enabled.", b"Online, you only play with people who have the same mods enabled."),
+        #[cfg(not(target_vendor = "sie"))]
         Notice::LiveOff => (2, b"Online play is off.", b"To play online, choose a network under NETWORK in the launcher."),
+        #[cfg(target_vendor = "sie")]
+        Notice::LiveOff => (2, b"Online play is off.", b"Choose SPLIT SCREEN for local multiplayer."),
     };
     // A 460 by 76 sheet, under a tenth of the window's height.
     let height = 56u32.max(window_height.wrapping_mul(9) / 100) & !1;

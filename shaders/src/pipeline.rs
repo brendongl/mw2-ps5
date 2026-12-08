@@ -307,6 +307,16 @@ unsafe fn create_device_in(
         dynamic_state.p_next = (&raw mut libraries).cast();
         features2((&raw mut dynamic_rendering).cast());
     }
+    #[cfg(target_vendor = "sie")]
+    log_line!(
+        b"[i] ",
+        "PS5 Vulkan: robust={} precise_queries={} dynamic_rendering={} dynamic_state={} pipeline_libraries={}",
+        supported.robust_buffer_access,
+        supported.occlusion_query_precise,
+        dynamic_rendering.dynamic_rendering,
+        dynamic_state.extended_dynamic_state,
+        libraries.graphics_pipeline_library
+    );
     let has_dynamic_rendering = has(ash::khr::dynamic_rendering::NAME) && dynamic_rendering.dynamic_rendering != 0;
     let has_dynamic_state = has(ash::ext::extended_dynamic_state::NAME) && dynamic_state.extended_dynamic_state != 0;
     if !has_dynamic_rendering || !has_dynamic_state {
@@ -340,6 +350,37 @@ unsafe fn create_device_in(
         let mut subgroup = vk::PhysicalDeviceSubgroupProperties::default();
         limits.p_next = (&raw mut subgroup).cast();
         properties2((&raw mut limits).cast());
+
+        #[cfg(target_vendor = "sie")]
+        {
+            log_line!(
+                b"[i] ",
+                "PS5 Vulkan: api={:#x} sampled_update={} partially_bound={} unused_update={} dynamic_textures={} draw_parameters={} subgroup_stages={:#x} subgroup_ops={:#x}",
+                properties.api_version,
+                indexing.descriptor_binding_sampled_image_update_after_bind,
+                indexing.descriptor_binding_partially_bound,
+                indexing.descriptor_binding_update_unused_while_pending,
+                supported.shader_sampled_image_array_dynamic_indexing,
+                draw_parameters.shader_draw_parameters,
+                subgroup.supported_stages.as_raw(),
+                subgroup.supported_operations.as_raw()
+            );
+            log_line!(
+                b"[i] ",
+                "PS5 Vulkan limits: images(stage/set)={}/{} samplers={}/{} buffers={}/{} resources={} pool={} vertex_out={} fragment_in={} storage_range={}",
+                limits.max_per_stage_descriptor_update_after_bind_sampled_images,
+                limits.max_descriptor_set_update_after_bind_sampled_images,
+                limits.max_per_stage_descriptor_update_after_bind_samplers,
+                limits.max_descriptor_set_update_after_bind_samplers,
+                limits.max_per_stage_descriptor_update_after_bind_storage_buffers,
+                limits.max_descriptor_set_update_after_bind_storage_buffers,
+                limits.max_per_stage_update_after_bind_resources,
+                limits.max_update_after_bind_descriptors_in_all_pools,
+                properties.limits.max_vertex_output_components,
+                properties.limits.max_fragment_input_components,
+                properties.limits.max_storage_buffer_range
+            );
+        }
 
         // A layout with an update-after-bind set is held to these limits for every
         // descriptor in it, set 2's included. A stage's resources are what it can reach

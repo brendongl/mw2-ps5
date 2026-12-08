@@ -39,11 +39,22 @@ mod sdl {
         text(sdl::SDL_GetError()).unwrap_or_default()
     }
 
+    #[cfg(target_vendor = "sie")]
+    unsafe extern "C" {
+        fn mw2_ps5_pads_init() -> i32;
+        fn mw2_ps5_pads_poll();
+        fn mw2_ps5_pad_id(index: u32) -> u32;
+        fn mw2_ps5_pad_connected_id(id: u32) -> i32;
+    }
     pub fn start() {
         static ONCE: Once = Once::new();
         ONCE.call_once(|| {
             if !unsafe { sdl::SDL_InitSubSystem(sdl::SDL_INIT_GAMEPAD) } {
                 log_warn!("SDL gamepad init failed: %s", error().as_c_str());
+            }
+            #[cfg(target_vendor = "sie")]
+            if unsafe { mw2_ps5_pads_init() } != 0 {
+                log_warn!("PS5 pad setup failed: %s", error().as_c_str());
             }
         });
     }
@@ -86,14 +97,26 @@ mod sdl {
     /// The `index`th gamepad SDL knows, opened; None when there are not that many, or
     /// SDL has no list.
     pub fn open(index: usize) -> Option<Pad> {
-        let ids = list(sdl::SDL_GetGamepads)?;
-        let id = *ids.get(index)?;
+        #[cfg(not(target_vendor = "sie"))]
+        let id = *list(sdl::SDL_GetGamepads)?.get(index)?;
+        #[cfg(target_vendor = "sie")]
+        let id = {
+            let id = unsafe { mw2_ps5_pad_id(index as u32) };
+            if id == 0 {
+                return None;
+            }
+            sdl::SDL_JoystickID(id)
+        };
         let pad = unsafe { sdl::SDL_OpenGamepad(id) };
         (!pad.is_null()).then_some(Pad(pad))
     }
 
     impl Pad {
         pub fn connected(self) -> bool {
+            #[cfg(target_vendor = "sie")]
+            if unsafe { mw2_ps5_pad_connected_id(sdl::SDL_GetGamepadID(self.0).0) } == 0 {
+                return false;
+            }
             unsafe { sdl::SDL_GamepadConnected(self.0) }
         }
 
@@ -119,6 +142,10 @@ mod sdl {
     }
 
     pub fn update() {
+        #[cfg(target_vendor = "sie")]
+        unsafe {
+            mw2_ps5_pads_poll()
+        };
         unsafe { sdl::SDL_UpdateGamepads() }
     }
 
@@ -206,6 +233,8 @@ fn pad_for(user: u32) -> Option<Pad> {
     }
     let user = user as usize;
     sdl::start();
+    #[cfg(target_vendor = "sie")]
+    sdl::update(); // Poll even with no connected pads, so reconnects can be discovered.
     let mut pads = pads();
     if let Some(pad) = pads.open[user].filter(|pad| !pad.connected()) {
         pad.close();
@@ -294,6 +323,7 @@ struct Press {
     pressed: Pressed,
     held: f64,
     user: usize,
+    observed: Option<f64>,
 }
 
 const NAMED_BUTTONS: [(&[u8], u16); 15] = [
@@ -366,7 +396,7 @@ fn parse_script(text: &[u8]) -> Vec<Press> {
             }),
         };
         if let Some(pressed) = pressed {
-            script.push(Press { at, pressed, held, user });
+            script.push(Press { at, pressed, held, user, observed: None });
         }
     }
     script
@@ -376,6 +406,7 @@ fn parse_script(text: &[u8]) -> Vec<Press> {
 struct Script {
     presses: Vec<Press>,
     scripted: [bool; 4], // the script presses something on this controller
+    reliable: bool,      // deliver a due tap at the next poll, even after a software-render stall
     start: Instant,
     triggers: [[u8; 2]; 4],
     axes: [[i16; 4]; 4],
@@ -419,6 +450,7 @@ fn read_script() -> Script {
     Script {
         presses,
         scripted,
+        reliable: cfg!(feature = "diagnostics") && crate::env::flag(c"MW2_INPUT_RELIABLE"),
         start: Instant::now(),
         triggers: [[0; 2]; 4],
         axes: [[0; 4]; 4],
@@ -443,8 +475,15 @@ fn scripted_buttons(user: usize) -> u16 {
     // not to repeat, unless the entry asked to hold it.
     let now = script.start.elapsed().as_secs_f64();
     let mut buttons = 0;
-    for press in &script.presses {
-        if press.user != user || now < press.at || now >= press.at + press.held {
+    for press in &mut script.presses {
+        if press.user != user || now < press.at {
+            continue;
+        }
+        // Opt-in automation: a slow software GPU can stall input longer than the
+        // entire scheduled tap. Start its hold at first observation; ordinary
+        // wall-clock scripts retain their original timing.
+        let start = if script.reliable { *press.observed.get_or_insert(now) } else { press.at };
+        if now >= start + press.held {
             continue;
         }
         match press.pressed {
@@ -457,12 +496,6 @@ fn scripted_buttons(user: usize) -> u16 {
         }
     }
     buttons
-}
-
-// A scripted stick entry moves nothing on its own, so a run with no pad attached still
-// has to take the path that applies it.
-fn scripted_axes_held(user: usize) -> bool {
-    script().as_ref().is_some_and(|script| script.axis_held[user].contains(&true))
 }
 
 // The packet number tells the title whether anything has changed since it last looked.
@@ -557,7 +590,9 @@ kernel_import!(XamInputGetState, |ctx, memory| {
     let pad = pad_for(user);
     let at = user as usize;
     let elsewhere = if user == 0 { keyboard_buttons() } else { 0 } | scripted_buttons(at);
-    let script_stands_in = if user != 0 { scripted(at) } else { scripted_axes_held(0) || player_wanted() };
+    // A scripted P1 stays connected between presses, just like P2-P4. Otherwise
+    // menus repeatedly see a newly attached pad and can skip or reset selection.
+    let script_stands_in = scripted(at) || (user == 0 && player_wanted());
     if pad.is_none() && elsewhere == 0 && !script_stands_in {
         // Nothing is held at a controller that is not there -- the keyboard's with every
         // key up: the screens hear it, so that their next press of a key counts as one.
@@ -569,6 +604,7 @@ kernel_import!(XamInputGetState, |ctx, memory| {
         return;
     }
 
+    #[cfg(not(target_vendor = "sie"))]
     if pad.is_some() {
         sdl::update();
     }

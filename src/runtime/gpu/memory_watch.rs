@@ -55,7 +55,10 @@ use std::sync::atomic::AtomicU32;
 #[cfg(feature = "diagnostics")]
 use crate::log::log_info;
 
+#[cfg(not(any(target_vendor = "sie", feature = "ps5-host-memory")))]
 pub const PAGE_BYTES: u32 = 4096;
+#[cfg(any(target_vendor = "sie", feature = "ps5-host-memory"))]
+pub const PAGE_BYTES: u32 = 16384;
 const PHYSICAL_BYTES: u32 = PHYSICAL_END - PHYSICAL_BASE;
 const PAGES: usize = (PHYSICAL_BYTES / PAGE_BYTES) as usize;
 const APERTURE_BASE: u32 = 0xC000_0000;

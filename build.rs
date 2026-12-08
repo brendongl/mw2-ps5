@@ -150,10 +150,38 @@ fn check_sdl(root: &Path, sdl: &Path) {
 }
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(target_vendor, values(\"sie\"))");
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let windows = env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows";
+    let ps5 = env::var("CARGO_CFG_TARGET_VENDOR").unwrap() == "sie";
     let diagnostics = env::var_os("CARGO_FEATURE_DIAGNOSTICS").is_some();
+    if env::var_os("CARGO_FEATURE_PS5_HOST_MEMORY").is_some() {
+        assert_eq!(env::var("CARGO_CFG_TARGET_OS").unwrap(), "linux", "ps5-host-memory is a Linux test only");
+        let headers = out.join("ps5-test-include/ps5platform");
+        fs::create_dir_all(&headers).unwrap();
+        let shm = root.join("ps5/deps/ps5-payload-sdk/target/include/ps5platform/shm.h");
+        watch(&shm);
+        fs::copy(&shm, headers.join("shm.h")).expect("run ps5/bootstrap.py first");
+        let mut objects = Vec::new();
+        for source in ["ps5/native/memory.c", "ps5/tests/memory_linux.c"] {
+            watch(&root.join(source));
+            let object = out.join(Path::new(source).file_name().unwrap()).with_extension("o");
+            let mut cc = Command::new("clang-18");
+            cc.args(["-O2", "-fPIC", "-Dsysconf=mw2_test_sysconf", "-I"])
+                .arg(headers.parent().unwrap())
+                .arg("-c")
+                .arg(root.join(source))
+                .arg("-o")
+                .arg(&object);
+            run(&mut cc);
+            objects.push(object);
+        }
+        let mut ar = Command::new("ar");
+        ar.arg("rcs").arg(out.join("libmw2_test_memory.a")).args(&objects);
+        run(&mut ar);
+        println!("cargo:rustc-link-arg-bin=mw2={}", out.join("libmw2_test_memory.a").display());
+    }
 
     // What cargo xtask last generated, as "<title> <version>".
     let stamp = root.join("generated.title");
@@ -201,8 +229,10 @@ fn main() {
     let mingw = windows
         .then(|| PathBuf::from(rerun_if("LLVM_MINGW").expect("a Windows build needs LLVM_MINGW=<llvm-mingw folder>")));
     // The SDL sdl3-sys built, which the presenter links.
-    let sdl = env::var("DEP_SDL3_OUT_DIR").expect("sdl3-sys named no SDL it built");
-    check_sdl(&root, Path::new(&sdl));
+    if !ps5 {
+        let sdl = env::var("DEP_SDL3_OUT_DIR").expect("sdl3-sys named no SDL it built");
+        check_sdl(&root, Path::new(&sdl));
+    }
 
     // The kernel imports the runtime does not have, a logging stub each, which cargo
     // xtask writes beside the recompiled Rust (src/runtime/kernel/stubs.rs). The guest
@@ -226,7 +256,7 @@ fn main() {
         }
         // rustc says -no-pie, which means nothing to a PE.
         link.push("-Wno-unused-command-line-argument".into());
-    } else {
+    } else if !ps5 {
         // lld, which takes its inputs in any order: rustc puts its system libraries ahead
         // of these.
         link.push("-fuse-ld=lld".into());

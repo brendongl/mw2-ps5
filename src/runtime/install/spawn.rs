@@ -79,6 +79,7 @@ fn last_error() -> String {
 /// Windows program opened from the desktop has none, and SDL fails the start when asked
 /// to pass on a stream that is not there ("DuplicateHandle(): The handle is invalid"),
 /// so those are left unconnected instead.
+#[cfg(not(target_vendor = "sie"))]
 pub fn start(arguments: &[&CStr], changes: Option<&[(&CStr, Option<&CStr>)]>) -> Result<(), String> {
     let mut args: Vec<*const c_char> = arguments.iter().map(|argument| argument.as_ptr()).collect();
     args.push(ptr::null());
@@ -117,4 +118,9 @@ pub fn start(arguments: &[&CStr], changes: Option<&[(&CStr, Option<&CStr>)]>) ->
         sdl::SDL_DestroyProcess(process); // forgets it; it keeps running
     }
     Ok(())
+}
+
+#[cfg(target_vendor = "sie")]
+pub fn start(_arguments:&[&CStr],_changes:Option<&[(&CStr,Option<&CStr>)]>)->Result<(),String> {
+    Err("This PS5 build includes offline multiplayer only; launch other modes from their own title.".into())
 }

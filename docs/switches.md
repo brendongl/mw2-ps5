@@ -45,6 +45,11 @@ them as unset whatever the environment says, and also drops the keys `F5`, `F7`,
 | `kill -USR2 <pid>` | | every thread's stack, as the watchdog prints them, and the run continues (Linux). Sent a few times, it tells a stuck thread from a looping one |
 | `MW2_INPUT_SCRIPT="20:start,26:a"` | | presses pad inputs at wall-clock seconds. An entry names a button (`a b x y lb rb start back up down left right lthumb rthumb`), a trigger (`lt`, `rt`) or a stick direction (`lx+ lx- ly+ ly- rx+ rx- ry+ ry-`), with an optional hold time: `"40:lt:25"` holds the left trigger 25 s. Default hold 0.2 s. A name ending in `@2`, `@3` or `@4` is that player's controller, which the script then stands in for: `"5:a@2"`. `guide` is the Guide button, which opens the sign-in screen |
 
+`MW2_INPUT_RELIABLE=1` (diagnostics only) starts each scheduled press when its
+controller is next polled. This prevents short automation taps being missed during
+software-renderer stalls; ordinary scripts keep wall-clock timing. Space sequential
+menu actions sufficiently apart because this does not wait for a screen transition.
+
 ## Online
 
 Read by every build; see [multiplayer.md](multiplayer.md).

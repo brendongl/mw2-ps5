@@ -244,6 +244,7 @@ const STEAM: &[(&CStr, Make)] = &[(c"steam", steam::make), (c"lan", lan::make)];
 const NONE: &[(&CStr, Make)] = &[];
 
 // MW2_NETWORK: what the player chose; none when unset or unknown.
+#[cfg(not(target_vendor = "sie"))]
 fn chosen() -> &'static [(&'static CStr, Make)] {
     let Some(network) = env::text(c"MW2_NETWORK") else { return NONE };
     match network.to_bytes() {
@@ -256,6 +257,11 @@ fn chosen() -> &'static [(&'static CStr, Make)] {
             NONE
         }
     }
+}
+
+#[cfg(target_vendor = "sie")]
+fn chosen() -> &'static [(&'static CStr, Make)] {
+    NONE
 }
 
 /// Before any thread exists, with steam chosen. A Steam the Flatpak runs is in a

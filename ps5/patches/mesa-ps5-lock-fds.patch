@@ -1,0 +1,20 @@
+--- a/src/util/mesa_cache_db.c
++++ b/src/util/mesa_cache_db.c
+@@ -786,8 +786,17 @@
+     * compaction, which rewrites the files through other streams. */
+    db->lock_fds[0] = db->lock_fds[1] = -1;
+    if (own) {
++#ifdef __PROSPERO__
++      /* A title is limited to about 256 files opened by path; dup() does not
++       * consume that quota. Keep independent descriptor references to the
++       * streams' open files so compaction can reopen the streams without
++       * releasing these lifetime locks. No reads use the lock descriptors. */
++      db->lock_fds[0] = dup(fileno(db->cache.file));
++      db->lock_fds[1] = dup(fileno(db->index.file));
++#else
+       db->lock_fds[0] = open(db->cache.path, O_RDONLY | O_CLOEXEC);
+       db->lock_fds[1] = open(db->index.path, O_RDONLY | O_CLOEXEC);
++#endif
+       if (db->lock_fds[0] < 0 || db->lock_fds[1] < 0 ||
+           flock(db->lock_fds[0], LOCK_EX | LOCK_NB) < 0 ||
+           flock(db->lock_fds[1], LOCK_EX | LOCK_NB) < 0)

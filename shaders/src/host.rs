@@ -15,7 +15,8 @@ unsafe extern "C" {
     fn getenv(name: *const c_char) -> *const c_char;
     fn fputs(text: *const c_char, stream: *mut c_void) -> c_int;
     #[cfg(not(windows))]
-    #[link_name = "stderr"]
+    #[cfg_attr(not(target_vendor = "sie"), link_name = "stderr")]
+    #[cfg_attr(target_vendor = "sie", link_name = "__stderrp")]
     static STDERR: *mut c_void;
     #[cfg(windows)]
     fn __acrt_iob_func(index: u32) -> *mut c_void;
@@ -150,6 +151,7 @@ pub mod files {
     unsafe extern "C" {
         fn rename(from: *const c_char, to: *const c_char) -> c_int;
         fn remove(path: *const c_char) -> c_int;
+        #[cfg_attr(target_vendor = "sie", link_name = "__error")]
         fn __errno_location() -> *mut c_int;
     }
 

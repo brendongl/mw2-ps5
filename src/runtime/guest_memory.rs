@@ -38,6 +38,7 @@ pub const HEAP_END: u32 = 0xA0000000;
 pub const PHYSICAL_BASE: u32 = 0xA0000000;
 pub const PHYSICAL_END: u32 = 0xC0000000;
 pub const APERTURE_BASE: u32 = 0xC0000000; // the same memory again
+#[cfg(all(not(target_vendor = "sie"), not(feature = "ps5-host-memory")))]
 const PHYSICAL_SIZE: usize = (PHYSICAL_END - PHYSICAL_BASE) as usize;
 const SPACE: u64 = 0x100000000; // full 32-bit guest space
 
@@ -63,7 +64,7 @@ pub fn memory() -> Memory {
     unsafe { Memory::new(base()) }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_vendor = "sie"), not(feature = "ps5-host-memory")))]
 mod system {
     use super::*;
     use crate::log::log_error;
@@ -333,3 +334,7 @@ pub fn initialise() -> *mut u8 {
     );
     base()
 }
+
+#[cfg(any(target_vendor = "sie", feature = "ps5-host-memory"))]
+#[path = "ps5/memory.rs"]
+mod system;

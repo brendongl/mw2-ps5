@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Stage a private, content-complete development app; no deployment or publication."""
+import argparse,json,pathlib,subprocess,tempfile
+from provenance import P,ROOT,inputs,digest,sha
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--build-dir',type=pathlib.Path,default=P/'out/game-native')
+parser.add_argument('--verify',type=pathlib.Path,help='Verify an already staged directory against its manifest')
+args=parser.parse_args()
+def check(stage):
+ manifest=json.loads((stage/'manifest.json').read_text())
+ for name,item in manifest['files'].items():
+  file=stage/name
+  if file.is_symlink() or not file.is_file() or file.stat().st_size!=item['bytes'] or sha(file)!=item['sha256']:
+   raise SystemExit('staged file mismatch: '+name)
+ actual={str(f.relative_to(stage)) for f in stage.rglob('*') if f.is_file() and f!=stage/'manifest.json'}
+ if actual!=set(manifest['files']):raise SystemExit('unexpected or missing staged files')
+ print('Verified',len(actual),'files; console execution and performance remain untested.')
+if args.verify:
+ check(args.verify.resolve());raise SystemExit(0)
+build_dir=args.build_dir.resolve()
+subprocess.run(['python3',P/'check-artifact.py','--build-dir',build_dir],check=True)
+build=json.loads((build_dir/'build-inputs.json').read_text())
+if build['inputs']!=inputs():raise SystemExit('source/image changed after build; rebuild before staging')
+param=json.loads((P/'param.json').read_text());title=param['titleId']
+source=build_dir/'dist'/title
+if sha(source/'eboot.bin')!=build['self_sha256']:raise SystemExit('SELF changed after build')
+parent=P/'dist';parent.mkdir(exist_ok=True)
+dest=parent/(title+'-'+build['self_sha256'][:12])
+if dest.exists():check(dest);print(dest);raise SystemExit(0)
+with tempfile.TemporaryDirectory(prefix='stage-',dir=parent) as temp:
+ staging=pathlib.Path(temp)/title
+ subprocess.run(['cp','-a','--reflink=auto',source,staging],check=True)
+ subprocess.run(['cp','--reflink=auto',ROOT/'mw2/default_mp.xex',staging/'default_mp.xex'],check=True)
+ subprocess.run(['cp','-a','--reflink=auto',ROOT/'mw2/game',staging/'game'],check=True)
+ (staging/'DEVELOPMENT.txt').write_text('MW2 native PS5 development build. No PS5 execution or performance claim.\nSaves/logs: /data/mw2-ps5. Keep this directory intact when replacing the app.\nOwned game content: private use; do not publish this package.\n')
+ manifest={'title_id':title,'input_digest':build['input_digest'],'self_sha256':build['self_sha256'],
+           'console_verified':False,'files':{}}
+ for file in sorted(staging.rglob('*')):
+  if file.is_symlink():raise SystemExit('unexpected symlink in staged app: '+str(file))
+  if file.is_file():manifest['files'][str(file.relative_to(staging))]={'bytes':file.stat().st_size,'sha256':sha(file)}
+ (staging/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+ check(staging)
+ staging.rename(dest)
+print(dest)

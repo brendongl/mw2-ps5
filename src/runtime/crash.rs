@@ -114,7 +114,7 @@ fn watchdog_seconds() -> u32 {
 
 pub use system::*;
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_vendor = "sie")))]
 mod system {
     use super::*;
     use crate::runtime::fault_text::{Pointer, say};
@@ -549,3 +549,7 @@ mod system {
         unsafe { exit(4) }
     }
 }
+
+#[cfg(target_vendor = "sie")]
+#[path = "ps5/crash.rs"]
+mod system;

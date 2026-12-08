@@ -12,6 +12,11 @@ edition = "2024"
 publish = false
 build = "build.rs"
 
+[lib]
+name = "mw2_ps5"
+path = "src/main.rs"
+crate-type = ["staticlib"]
+
 [[bin]]
 name = "mw2"
 path = "src/main.rs"
@@ -20,13 +25,15 @@ path = "src/main.rs"
 default = ["diagnostics"]
 # The traces, dumps, statistics, the GPU capture and the test harness (docs/switches.md).
 diagnostics = []
+# Linux-only validation of the actual PS5 arena allocation plan and 16 KiB watch.
+ps5-host-memory = ["diagnostics"]
 
 [dependencies]
 ppc_recomp = { path = "generated/ppc_recomp" }
 ppc_rt = { path = "generated/ppc_rt" }
 # SDL, built from its source (the sdl3-src crate, the version named in its own) and
 # linked statically: cmake/sdl.cmake says how.
-sdl3-sys = { version = "=0.7.2", default-features = false, features = ["build-from-source-static"] }
+
 # Vulkan for the renderer: the loader linked by name, not loaded at run time (its
 # default "loaded" would bring libloading).
 ash = { version = "=0.38.0", default-features = false, features = ["std", "linked"] }
@@ -40,6 +47,12 @@ wmapro = { path = "wmapro" }
 mw2-install = { path = "install" }
 # The fonts' rasteriser, which the launcher shares (truetype/).
 mw2-truetype = { path = "truetype" }
+
+[target.'cfg(not(target_vendor = "sie"))'.dependencies]
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["build-from-source-static"] }
+[target.'cfg(target_vendor = "sie")'.dependencies]
+sdl3-sys = { version = "=0.7.2", default-features = false, features = ["no-link"] }
+libc = "=0.2.185"
 
 [build-dependencies]
 # The SHA-256 build.rs hashes the image the game was recompiled from with.
