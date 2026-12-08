@@ -24,6 +24,10 @@ void mw2_ps5_memory(uint64_t *usable,uint64_t *free_bytes) {
     *free_bytes=0;
     if(size>0 && !sceKernelAvailableDirectMemorySize(0,size,0x10000,&start,&available)) *free_bytes=available;
 }
+extern int mw2_game_main(int,char**);
+#ifndef MW2_PS5_BUILD_ID
+#error Native fault logs require the build input identity
+#endif
 static int (*recover_fault)(const void*);
 static int fault_fd=-1;
 static char *hex(char *at,uint64_t value) {
@@ -39,7 +43,7 @@ static char *label(char *at,const char *text) {
 static void fault_handler(int sig,siginfo_t *info,void *ctx) {
     if(sig==SIGSEGV && info && info->si_code==SEGV_ACCERR && recover_fault && recover_fault(info->si_addr)) return;
     /* Bounded output, no allocation or stdio locks in the fault handler. */
-    char msg[256], *at=msg;
+    char msg[384], *at=msg;
     at=hex(label(at,"MW2 PS5 fatal signal="),(unsigned)sig);
     at=hex(label(at," code="),info?(uint64_t)info->si_code:0);
     at=hex(label(at," address="),info?(uintptr_t)info->si_addr:0);
@@ -48,6 +52,8 @@ static void fault_handler(int sig,siginfo_t *info,void *ctx) {
         at=hex(label(at," rip="),context->uc_mcontext.mc_rip);
         at=hex(label(at," rsp="),context->uc_mcontext.mc_rsp);
     }
+    at=hex(label(at," anchor="),(uintptr_t)&mw2_game_main);
+    at=label(label(at," build="),MW2_PS5_BUILD_ID);
     *at++='\n';
     write(2,msg,(size_t)(at-msg));
     if(fault_fd>=0) write(fault_fd,msg,(size_t)(at-msg));

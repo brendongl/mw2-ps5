@@ -80,7 +80,7 @@ are not a prediction of PS5 performance.
   `/data/mw2-ps5/.env` can override rendering defaults before workers start.
   Network selection is forced offline for this build.
 - `latest.log` contains build/runtime and device capability reports. `faults.log`
-  records bounded signal/code/address/RIP/RSP lines without allocator or stdio
+  records bounded signal/code/address/RIP/RSP/entry-anchor/build-ID lines without allocator or stdio
   locks in the handler. `probe.log` contains the separate ABI probe's outcome.
 - Four logged-in PS5 users are assigned stable SDL virtual slots. A disconnected
   pad returns neutral input and reconnects to its slot; removing one does not
@@ -96,7 +96,10 @@ are not a prediction of PS5 performance.
    directory entries, errno and persistent readback must pass.
 2. Launch the full app and inspect startup feature/limit logs, VideoOut mode,
    16KiB faults, audio and four users. Stop on faults; symbolize against the exact
-   ELF/map. Do not substitute a link-success claim for these checks.
+   ELF/map. `python3 ps5/decode-fault.py --build-dir <exact-build> --log <faults.log>`
+   verifies SELF/ELF hashes and the build ID, removes the application's load bias,
+   then resolves the PC. A PC outside app code needs the system-module map.
+   Do not substitute a link-success claim for these checks.
 3. Join1→4 normally; play a match, unplug/reconnect every pad, finish and relaunch.
    Check profile identities/settings and preserve the save directory.
 4. Measure warmed/cold1080p four-player combat on representative maps. Record

@@ -27,6 +27,7 @@ for source in sorted((P/'native').glob('*')):
     obj=OUT/(source.name+'.o')
     run(['sh',P/'deps/PS5_Vulkan/tooling/prospero-clang18','-O2','-march=znver2','-ffunction-sections','-fdata-sections',
         *(['-std=c++20'] if source.suffix=='.cpp' else ['-std=c11']),
+        '-DMW2_PS5_BUILD_ID=\"'+digest(before)[:16]+'\"',
         '-I'+str(P/'deps/sdl-install/include'),'-I'+str(P/'deps/SDL/src/video/khronos'),'-c',source,'-o',obj])
     objects.append(obj)
 normalize_archive(pathlib.Path(env['CARGO_TARGET_DIR'])/'x86_64-sie-ps5/release/libmw2_ps5.a',OUT/'rust.a')
@@ -37,5 +38,5 @@ after=inputs()
 if before!=after:raise SystemExit('build inputs changed during native link; rebuild')
 param=json.loads((P/'param.json').read_text())
 artifact=OUT/'dist'/param['titleId']/'eboot.bin'
-metadata={'inputs':after,'input_digest':digest(after),'self_sha256':sha(artifact),'console_verified':False}
+metadata={'inputs':after,'input_digest':digest(after),'self_sha256':sha(artifact),'elf_sha256':sha(OUT/'link/llvm-pie.elf'),'console_verified':False}
 (OUT/'build-inputs.json').write_text(json.dumps(metadata,indent=2)+'\n')
