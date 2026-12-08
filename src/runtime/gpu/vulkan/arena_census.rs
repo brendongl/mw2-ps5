@@ -7,6 +7,12 @@
 use crate::log::{c_string, log_info};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::OnceLock;
+
+fn copy_analysis_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| crate::env::flag(c"MW2_ARENA_COPY_ANALYSIS"))
+}
 
 #[derive(Clone, Copy)]
 #[repr(usize)]
@@ -155,6 +161,10 @@ impl Copied {
     /// are the guest's.
     pub fn copied(&mut self, physical: u32, first: u32, last: u32, why: VertexCopy, bytes: &[u8]) {
         VERTEX[why as usize].add(u64::from(last - first) * 4);
+        // Hashing and span comparisons are intrusive profiling, not frame counters.
+        if !copy_analysis_enabled() {
+            return;
+        }
         let earlier = self.windows.entry(physical).or_default();
         // The part of [first, last) the earlier windows cover, each dword once.
         let mut covered = 0u64;
@@ -222,15 +232,19 @@ pub fn report(frames: u64) {
         let name = c_string(*name);
         log_info!("renderer: vertex windows copied, %-36s %6llu a frame, %6llu KB", name.as_c_str(), count, kb);
     }
-    log_info!(
-        "renderer: vertex bytes copied that an earlier draw of the frame had copied: %llu KB a frame",
-        (VERTEX_AGAIN.load(Relaxed) / frames) >> 10
-    );
-    log_info!(
-        "renderer: of them, windows an earlier draw copied whole: %llu KB a frame, %llu KB of it holding the same bytes",
-        (VERTEX_REPEAT.load(Relaxed) / frames) >> 10,
-        (VERTEX_REPEAT_SAME.load(Relaxed) / frames) >> 10
-    );
+    if copy_analysis_enabled() {
+        log_info!(
+            "renderer: vertex bytes copied that an earlier draw of the frame had copied: %llu KB a frame",
+            (VERTEX_AGAIN.load(Relaxed) / frames) >> 10
+        );
+        log_info!(
+            "renderer: of them, windows an earlier draw copied whole: %llu KB a frame, %llu KB of it holding the same bytes",
+            (VERTEX_REPEAT.load(Relaxed) / frames) >> 10,
+            (VERTEX_REPEAT_SAME.load(Relaxed) / frames) >> 10
+        );
+    } else {
+        log_info!("renderer: vertex repeat analysis disabled (MW2_ARENA_COPY_ANALYSIS=1 to enable)");
+    }
     {
         use super::copy_worker::{HANDED, MADE_BY_CONSUMER, SETTLES_WAITED};
         log_info!(

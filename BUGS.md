@@ -1,3 +1,9 @@
+## 2026-12-08: Intrusive diagnostics in native frame benchmarks
+- **Symptom:** Three-player Derail diagnostic run averages48.9fps, while many gameplay seconds reach60.
+- **Cause:** Confirmed diagnostic build hashes vertex bytes and allocates/sorts overlap spans per copy; contribution to observed slowdown is suspected, not yet measured.
+- **Fix:** Keep cheap copy counters; require MW2_ARENA_COPY_ANALYSIS=1 for repeat/overlap analysis. Report disabled analysis explicitly. Release rendering unchanged.
+- **Verified:** Partial: same300s Derail inputs improved46.1→55.9fps; p95 35.3→27.9ms, noarenaoverflow in either. Hostchecks/nativeartifactaudit pass. Stillbelow60target; release-renderer measurement next. Arena overflow in the16-map sweep is a separate unresolved failure.
+
 ## 2026-12-08: Native startup depended on chdir
 - **Symptom:** Native PPSA93342 exited1 before creating its game log.
 - **Cause:** Confirmed on FW12.20: `chdir("/data/mw2-ps5")` returns-1, errno1/EPERM. Native ABI probe used absolute paths and did not exercise this operation.
