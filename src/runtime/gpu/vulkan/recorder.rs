@@ -624,7 +624,7 @@ pub unsafe fn start(vk: *const Vk, settle: Option<Settle>) {
         return;
     }
     static OFF: LazyLock<bool> = LazyLock::new(|| {
-        cfg!(feature = "diagnostics")
+        cfg!(any(feature = "diagnostics", feature = "automation"))
             && crate::env::text(c"MW2_RECORD_THREAD").is_some()
             && !crate::env::flag(c"MW2_RECORD_THREAD")
     });

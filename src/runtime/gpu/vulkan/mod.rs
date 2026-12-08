@@ -28,6 +28,8 @@ pub mod renderer_arena;
 pub mod copy_worker;
 // The index swap into the arena (index_swap.rs).
 pub mod index_swap;
+mod index_cache;
+mod constant_mask;
 // What the arena's copies were, for the report (arena_census.rs).
 #[cfg(feature = "diagnostics")]
 pub mod arena_census;

@@ -41,7 +41,7 @@ static void sample(int signal,siginfo_t *info,void *context) {
     }
 }
 int mw2_ps5_install_sampling(void) {
-    sample_fd=open("/data/mw2-ps5/samples.log",O_WRONLY|O_CREAT|O_TRUNC,0600);
+    sample_fd=open("/data/mw2-ps5/samples.log",O_WRONLY|O_CREAT|O_TRUNC,0644);
     if(sample_fd<0)return -1;
     struct sigaction action;memset(&action,0,sizeof(action));action.sa_sigaction=sample;action.sa_flags=SA_SIGINFO|SA_RESTART;
     sigemptyset(&action.sa_mask);return sigaction(SIGUSR2,&action,NULL);

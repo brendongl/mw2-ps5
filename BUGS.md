@@ -1,3 +1,15 @@
+## 2026-12-08: Heavy four-player rendering below target
+- **Symptom:** Four-player Derail misses the60fps MVP target; a16-map run also skipped520,765 draws after arena overflow.
+- **Cause:** CPU-side draw preparation dominates; GPU averages about3ms. Fixed512MiB arena exhaustion is confirmed separately. Intrusive diagnostic copy analysis contributed to slowdown.
+- **Fix:** Expensive diagnostic analysis is opt-in; test release renderer with bounded automation. Test1536MiB arena without lowering rendering quality. Byte-verified index reuse and sparse constant copies remain opt-in experiments.
+- **Verified:** Partial. Matched clean tests: baseline46.1fps, reduceddiagnostics55.9, releaserenderer56.6. Directrecording51.9 andindexcache56.0 didnotimprove; bothdisabled. Largerarena all-map test and sparseconstants A/B pending. Eight host suites andstrict host/native builds pass, notconsole performance proof.
+
+## 2026-12-08: Intrusive native sampling hangs shutdown
+- **Symptom:** profile1 reached180s deadline and stopped ring consumer but remainedalive30s later; ownprocessrequiredhelperclose.
+- **Cause:** Suspected signal interaction with native synchronization; not isolated. Readable10632thread samples are diagnostic snapshots, not CPUtime or unwoundbacktraces.
+- **Fix:** Sampling remains explicitly opt-in and OFF for acceptance/release. New sample files use0644 topermitownedhelperreadback.
+- **Verified:** Partial containment: subsequent nonsampling run on sameSELF exitsnormally after300s. Sampling shutdown itself remains failed; do notuseitforacceptance.
+
 ## 2026-12-08: Intrusive diagnostics in native frame benchmarks
 - **Symptom:** Three-player Derail diagnostic run averages48.9fps, while many gameplay seconds reach60.
 - **Cause:** Confirmed diagnostic build hashes vertex bytes and allocates/sorts overlap spans per copy; contribution to observed slowdown is suspected, not yet measured.

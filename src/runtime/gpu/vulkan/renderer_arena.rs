@@ -109,6 +109,10 @@ pub struct Arena {
     copied: census::Copied,
     #[cfg(feature = "diagnostics")]
     fetch_values: [u32; 192],
+    sparse_constants: bool,
+    index_cache: Option<super::index_cache::Cache>,
+    index_source: Vec<u8>,
+    index_frames: u64,
     swap16: Swap16,
     swap32: Swap32,
 }
@@ -213,6 +217,10 @@ impl Arena {
             copied: census::Copied::default(),
             #[cfg(feature = "diagnostics")]
             fetch_values: [0; 192],
+            sparse_constants: crate::env::flag(c"MW2_SPARSE_CONSTANTS"),
+            index_cache: crate::env::flag(c"MW2_INDEX_CACHE").then(super::index_cache::Cache::new),
+            index_source: Vec::new(),
+            index_frames: 0,
             swap16,
             swap32,
         }
@@ -223,6 +231,12 @@ impl Arena {
         // Nothing still to be copied into the share being left (a submission settled it
         // already; this holds even without one).
         super::copy_worker::settle();
+        if let Some(cache) = &mut self.index_cache {
+            cache.begin_frame(); self.index_frames += 1;
+            if self.index_frames % 600 == 0 {
+                crate::log::log_info!("index cache: %llu byte-verified hits, %llu misses", cache.hits, cache.misses);
+            }
+        }
         self.base = self.slot_bases[slot as usize];
         self.used = 0;
         self.pixel_window.valid = false;
@@ -354,13 +368,19 @@ impl Arena {
     /// or so -- its world matrix -- of the ten it reads.
     ///
     /// `needed` is at most 256 (constants_needed).
-    fn write_constant_table(&mut self, r: &RegisterFile, needed: u32) -> u32 {
+    fn write_constant_table(&mut self, r: &RegisterFile, needed: u32, relative: u32) -> u32 {
         let base = ConstantWindow(r.get(SQ_VS_CONST)).base().min(256);
         let mut moved = !self.constant_table.valid || self.constant_table.base != u64::from(base);
         if needed != 0 {
             // base <= 256 and needed <= 256: the last block is (256 + 255) / 16 = 31.
-            for b in base / 16..=(base + needed - 1) / 16 {
-                let b = b as usize & (CONSTANT_FILE_BLOCKS as usize - 1);
+            let mut blocks = if self.sparse_constants {
+                super::constant_mask::physical_blocks(base, relative)
+            } else {
+                (base / 16..=(base + needed - 1) / 16).fold(0, |mask,b| mask | (1 << b))
+            };
+            while blocks != 0 {
+                let b = blocks.trailing_zeros() as usize;
+                blocks &= blocks - 1;
                 let first = CONSTANT_BASE_ALU + b as u32 * 64;
                 let stamp = r.stamps[(first >> STAMP_SHIFT) as usize];
                 let block = self.constant_blocks[b];
@@ -420,7 +440,7 @@ impl Arena {
             *pair = program.fetch_pairs_read[i] | pixel_program.fetch_pairs_read[i] | program.vertex_fetch_pairs[i];
         }
 
-        out.vertex_floats = self.write_constant_table(r, constants_needed(program));
+        out.vertex_floats = self.write_constant_table(r, constants_needed(program), constant_blocks(program));
         if out.vertex_floats == u32::MAX {
             return out;
         }
@@ -815,9 +835,8 @@ impl Arena {
 
     /// Indices are big-endian in guest memory and the hardware reads them that way; Vulkan
     /// does not. `lowest` and `highest` bound the window of the vertex buffer the draw can
-    /// reach. Copied afresh for every draw: a cache could only serve a later draw from an
-    /// earlier one's bytes, and the title rewrites its dynamic geometry's index buffers
-    /// within the frame. u32::MAX when the
+    /// reach. The optional frame-local cache compares a fresh CPU snapshot on every
+    /// reuse, since the title rewrites dynamic indices within a frame. u32::MAX when the
     /// arena is full, `lowest` and `highest` then left as they were.
     ///
     /// # Safety
@@ -833,13 +852,27 @@ impl Arena {
         notes: Option<&mut N>,
     ) -> u32 {
         let bytes = arena_bytes(u64::from(count) * if wide { 4 } else { 2 });
+        let key = super::index_cache::Key { address, count, wide };
+        let mut source: *const u8 = guest_memory::base().wrapping_add(address as usize);
+        #[cfg(feature = "diagnostics")]
+        stream::note_read(address, u64::from(bytes));
+        let cached = self.index_cache.is_some() && bytes != 0 && bytes <= (1 << 20);
+        if cached {
+            self.index_source.resize(bytes as usize, 0);
+            // Snapshot once: comparison, swap and insertion all see these exact bytes.
+            // Never create a Rust slice over concurrently writable guest memory.
+            unsafe { ptr::copy_nonoverlapping(source, self.index_source.as_mut_ptr(), bytes as usize) };
+            source = self.index_source.as_ptr();
+            if let Some(value) = self.index_cache.as_mut().unwrap().lookup(key, &self.index_source) {
+                *lowest=value.lowest; *highest=value.highest;
+                if let Some(n)=notes { n.indices(source,bytes as usize); }
+                return value.offset;
+            }
+        }
         let at = self.allocate(bytes, ArenaKind::Indices);
         if at == u32::MAX {
             return at;
         }
-        let source = guest_memory::base().wrapping_add(address as usize);
-        #[cfg(feature = "diagnostics")]
-        stream::note_read(address, u64::from(bytes));
         #[cfg(feature = "diagnostics")]
         census::indices(bytes);
         if cfg!(feature = "diagnostics")
@@ -865,6 +898,10 @@ impl Arena {
         }
         if *lowest > *highest {
             *lowest = *highest;
+        }
+        if cached {
+            self.index_cache.as_mut().unwrap().insert(key, &self.index_source,
+                super::index_cache::Value {offset:at,lowest:*lowest,highest:*highest});
         }
         at
     }

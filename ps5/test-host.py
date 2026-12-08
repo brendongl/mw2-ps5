@@ -21,6 +21,10 @@ with tempfile.TemporaryDirectory(prefix='mw2-ps5-host-') as tmp:
     declarations=[s for s in (sdk/'kernel.h').read_text().splitlines() if s.startswith('int32_t sceKernelMprotect(') or s.startswith('int32_t sceKernelQueryMemoryProtection(')]
     assert len(declarations)==2
     (include/'kernel.h').write_text('#include <stdint.h>\n#include <stddef.h>\n'+'\n'.join(declarations))
+    run(['rustc','+1.97.1','--edition=2024','--test',ROOT/'src/runtime/gpu/vulkan/constant_mask.rs','-o',T/'constant-mask-test'])
+    results.append({'test':'constant-window-mask','output':run([T/'constant-mask-test']).strip(),'passed':True})
+    run(['rustc','+1.97.1','--edition=2024','--test',ROOT/'src/runtime/gpu/vulkan/index_cache.rs','-o',T/'index-cache-test'])
+    results.append({'test':'index-cache-coherency','output':run([T/'index-cache-test']).strip(),'passed':True})
     run(['rustc','+1.97.1','--edition=2024','--test',ROOT/'src/runtime/frame_times.rs','-o',T/'frame-times-test'])
     results.append({'test':'frame-time-quantiles','output':run([T/'frame-times-test']).strip(),'passed':True})
     run(['rustc','+1.97.1','--edition=2024',P/'tests/fs.rs','-o',T/'fs-test'])
