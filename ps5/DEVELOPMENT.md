@@ -79,10 +79,11 @@ are not a prediction of PS5 performance.
 - Immutable content: `/app0/default_mp.xex` and `/app0/game`.
 - Persistent profiles/settings/logs: `/data/mw2-ps5`; saves below `saves/`.
   Replacing the app must leave this directory alone.
-- Defaults: MW2_RENDER=960x540, MW2_SCALE=2, 60fps cap, fullscreen, offline,
-  1536MiB frame arena and private `ps5-prompts` mod. Full-map arena acceptance remains pending.
-  This is upstream's1920x1080 render preset, not a 1920x1080 guest EDRAM size.
-  `/data/mw2-ps5/.env` can override rendering defaults before workers start.
+- Defaults: Options > Display's choices from `/data/mw2-ps5/display.txt` (none saved:
+  MW2_PS5_OUTPUT=3840x2160, MW2_RENDER=1280x720, MW2_SCALE=3, MW2_NO_MSAA=1;
+  src/runtime/display.rs), then 60fps cap, fullscreen, offline, 1536MiB frame arena,
+  MW2_UNLOCK_ALL=1 and the `ps5-prompts` and `bot_warfare` mods (ps5/native/boot.c).
+  `/data/mw2-ps5/.env` overrides any of them before workers start.
   Network selection is forced offline for this build.
 - Native titles on FW12.20 reject `chdir`; state paths are absolute.
   `startup.log` records native setup before the Rust log opens.

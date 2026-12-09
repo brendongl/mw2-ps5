@@ -47,6 +47,8 @@ mod custom_map_list;
 mod d3d_hooks;
 #[cfg(T_CL_DisconnectReason)]
 mod disconnect_reason_format;
+#[cfg(T_Cbuf_AddText)]
+mod display_command;
 mod engine_log;
 #[cfg(all(T_CG_ViewFov, T_CG_CullZoom))]
 mod field_of_view;

@@ -3,7 +3,9 @@
 //!   ps5_menus probe <file.ff> <menu>          the items of a menu: index, kind, name, text
 //!   ps5_menus roundtrip <file.ff>             read and write back, which must give the same zone
 //!   ps5_menus patch <patch_mp.ff> <out.ff>    the main menu: Play Locally, System Link, Options
-//!   ps5_menus ui <ui_mp.ff> <out.ff>          Game Setup's BOTS and the bot settings it opens
+//!   ps5_menus ui <ui_mp.ff> <out.ff>          Game Setup's BOTS and the bot settings it opens,
+//!                                             Options' DISPLAY, the sign-in screen without save devices
+//!   ps5_menus list <file.ff>                  every menu of its menu lists
 use mw2_mapport::reader::{self, WriteOptions};
 use mw2_mapport::tree::{self, FOLLOWING, Memo, Node, NodeId, Roots, Store, Tree};
 use mw2_mapport::{fastfile, patch, port, rules};
@@ -564,12 +566,12 @@ fn choice_popup(st: &mut Store, template: NodeId, setting: &Setting, row: usize)
     Ok(popup)
 }
 
-// The bot settings screen, made from deathmatch's rules screen: its first rows, the rest
-// hidden.
-fn bot_screen(st: &mut Store, template: NodeId, settings: &[Setting]) -> Res<NodeId> {
-    let menu = copy_menu(st, template, "settings_bots")?;
+// A settings screen of three rows, made from deathmatch's rules screen: its first rows,
+// the rest hidden. The bots' and the display's.
+fn rules_screen(st: &mut Store, template: NodeId, name: &str, title: &str, heading: &str, settings: &[Setting], back: &str) -> Res<NodeId> {
+    let menu = copy_menu(st, template, name)?;
     // The title, and the first panel's heading.
-    for (k, text) in [(5, "BOTS"), (24, "Bots")] {
+    for (k, text) in [(5, title), (24, heading)] {
         let it = item(st, menu, k)?;
         let shown = operand_string(st, it, "textExp", 1)?;
         put(st, shown, "string", text)?;
@@ -602,12 +604,84 @@ fn bot_screen(st: &mut Store, template: NodeId, settings: &[Setting]) -> Res<Nod
     hide.extend(32..=59);
     hide.retain(|k| ![30, 31].contains(k));
     hide_items(st, menu, &hide)?;
-    // Back (Circle) closed the screen it was copied from by name; close this one.
+    // Back (Circle) closed the screen it was copied from by name; close this one, and
+    // open what it came from when that closed for it.
     let esc = script(st, menu, "onESC", 0)?;
-    put(st, esc, "unconditionalScript", "\"close\" \"settings_bots\" ; ")?;
-    // The upper panel's frame, down to the third row: 46 + 3 rows + room.
-    println!("  settings_bots: {} rows", settings.len());
+    put(st, esc, "unconditionalScript", format!("\"close\" \"{name}\" ; {back}"))?;
+    println!("  {name}: {} rows", settings.len());
     Ok(menu)
+}
+
+// ---- the display ------------------------------------------------------------------------
+
+// Options > DISPLAY: what src/runtime/display.rs reads at the next start. Each choice runs
+// `ps5_display <setting> <value>`, which the runtime saves (hooks/display_command.rs).
+fn display_settings() -> Vec<Setting> {
+    let choice = |label: &str, key: &str, dvar: &str, value: &str| {
+        (label.to_string(), value.to_string(), format!("\"setdvar\" \"{dvar}\" \"{value}\" ; \"exec\" \"ps5_display {key} {value}\" ; "))
+    };
+    let output = [("4K (2160p)", "2160"), ("1440p", "1440"), ("1080p", "1080")]
+        .iter()
+        .map(|(l, v)| choice(l, "output", "ui_ps5_output", v))
+        .collect();
+    let render = [
+        ("4K (2160p)", "2160"),
+        ("3264x1836", "1836"),
+        ("2880x1620", "1620"),
+        ("1440p", "1440"),
+        ("1080p", "1080"),
+    ]
+    .iter()
+    .map(|(l, v)| choice(l, "render", "ui_ps5_render", v))
+    .collect();
+    let aa = [("Auto", "auto"), ("On", "on"), ("Off", "off")].iter().map(|(l, v)| choice(l, "aa", "ui_ps5_aa", v)).collect();
+    vec![
+        Setting { label: "Screen Output:", popup: "settings_display_output", dvar: "ui_ps5_output", choices: output },
+        Setting { label: "Render Resolution:", popup: "settings_display_render", dvar: "ui_ps5_render", choices: render },
+        Setting { label: "Anti-Aliasing:", popup: "settings_display_aa", dvar: "ui_ps5_aa", choices: aa },
+    ]
+}
+
+// Options (the controls menu) gets DISPLAY below its last row, a copy of its first
+// button (THUMBSTICK LAYOUT), which opens settings_display.
+fn options_display(st: &mut Store, tree: &Tree) -> Res<()> {
+    let (menu, _) = patch::find_asset(st, tree, "menu", "controls")?;
+    println!("menu controls");
+    let gamma = item_named(st, menu, "slider_r_gamma")?;
+    let made = add_items(st, menu, 8, gamma, 1)?[0];
+    let it = item(st, menu, made)?;
+    set_y(st, it, 208.0, 0.0)?;
+    put(st, it, "text", "DISPLAY")?;
+    let data = script(st, it, "action", 1)?;
+    put(st, data, "unconditionalScript", "\"close\" \"controls\" ; \"open\" \"settings_display\" ; ")?;
+    println!("  {made}: DISPLAY, opens settings_display");
+    Ok(())
+}
+
+// ---- split screen sign-in --------------------------------------------------------------
+
+// The sign-in screen's Triangle Select Save Device and "Sign in to save your progress.":
+// this port saves to the console by itself. Four panels, a copy of each.
+fn signin_screen(st: &mut Store, tree: &Tree) -> Res<()> {
+    let (menu, _) = patch::find_asset(st, tree, "menu", "menu_splitscreensignin")?;
+    println!("menu menu_splitscreensignin");
+    let list = items(st, menu)?;
+    let mut hide = Vec::new();
+    for k in 0..list.len() {
+        let it = item(st, menu, k)?;
+        let text = match st.child(it, "text").map(|n| st.node(n).clone()) {
+            Some(Node::Str(s)) => Some(s.b),
+            Some(Node::Ref(r)) => st.as_str(r.target).map(|s| s.b.clone()),
+            _ => None,
+        };
+        if text.is_some_and(|t| t == "@XBOXLIVE_SELECTSAVEDEVICE_CAPS" || t == "@XBOXLIVE_SIGN_IN_TO_SAVE") {
+            hide.push(k);
+        }
+    }
+    if hide.len() != 8 {
+        return Err(format!("menu_splitscreensignin: {} save device items, not 8", hide.len()).into());
+    }
+    hide_items(st, menu, &hide)
 }
 
 // Game Setup's fourth button, Xbox LIVE unlocks (online stats, which this port has none
@@ -662,13 +736,19 @@ fn ui(st: &mut Store, tree: &Tree) -> Res<()> {
     let (rules, _) = patch::find_asset(st, tree, "menu", "settings_quick_dm")?;
     let (choices, _) = patch::find_asset(st, tree, "menu", "settings_quick_dm_@mpui_rules_time_limit")?;
     let (list, _) = patch::find_asset(st, tree, "menufile", "ui_mp/menus.txt")?;
-    let settings = settings();
+    options_display(st, tree)?;
+    signin_screen(st, tree)?;
     println!("new menus");
-    let screen = bot_screen(st, rules, &settings)?;
-    list_add(st, list, screen)?;
-    for (row, setting) in settings.iter().enumerate() {
-        let popup = choice_popup(st, choices, setting, row)?;
-        list_add(st, list, popup)?;
+    for (name, title, heading, settings, back) in [
+        ("settings_bots", "BOTS", "Bots", settings(), ""),
+        ("settings_display", "DISPLAY", "Applies at next start", display_settings(), "\"open\" \"controls\" ; "),
+    ] {
+        let screen = rules_screen(st, rules, name, title, heading, &settings, back)?;
+        list_add(st, list, screen)?;
+        for (row, setting) in settings.iter().enumerate() {
+            let popup = choice_popup(st, choices, setting, row)?;
+            list_add(st, list, popup)?;
+        }
     }
     Ok(())
 }
@@ -695,6 +775,29 @@ fn main() -> Res<()> {
                             st.f(r, "y")?
                         }
                     );
+                }
+            }
+            Ok(())
+        }
+        Some("list") => {
+            let (mut st, tree, _) = load(Path::new(&args[2]))?;
+            for &e in &tree.assets {
+                let (t, asset) = {
+                    let entry = st.entry(e);
+                    (entry.ty.clone(), entry.asset)
+                };
+                let Some(a) = asset.filter(|&a| st.is_struct(Some(a))) else { continue };
+                if t != "menufile" {
+                    continue;
+                }
+                let file = patch::asset_name(&mut st, a).unwrap_or_default();
+                let menus = st.child(a, "menus");
+                let menus = st.as_ref(menus).and_then(|r| r.target).or(menus);
+                for m in st.as_ptr_list(menus).map(|p| p.items.clone()).unwrap_or_default().into_iter().flatten() {
+                    let m = st.as_ref(Some(m)).and_then(|r| r.target).unwrap_or(m);
+                    if st.is_struct(Some(m)) {
+                        println!("{file}\t{}", patch::asset_name(&mut st, m).unwrap_or_default());
+                    }
                 }
             }
             Ok(())

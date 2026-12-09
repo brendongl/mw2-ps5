@@ -109,10 +109,9 @@ guest_hook!(T_Com_Error, |ctx, memory| {
 #[cfg(feature = "diagnostics")]
 mod traces {
     use super::*;
-    use crate::log::{log_info, log_kernel};
+    use crate::log::log_kernel;
 
     static VERBOSE: LazyLock<bool> = LazyLock::new(|| env::flag(c"MW2_ENGINE_LOG"));
-    static TRACE_CBUF: LazyLock<bool> = LazyLock::new(|| env::flag(c"MW2_TRACE_CBUF"));
 
     // Com_Printf(channel, format, ...): viewpos answers through it, so it is the general
     // print and not only the error one.
@@ -149,19 +148,8 @@ mod traces {
         crate::title::T_Com_PrintWarning.original(ctx, memory);
     });
 
-    // Cbuf_AddText(localClientNum, text): what the menus and the title's own code queue
-    // for the console. MW2_TRACE_CBUF shows the commands a menu runs, so a flow the player
-    // clicks through can be typed instead.
-    guest_hook!(T_Cbuf_AddText, |ctx, memory| {
-        if *TRACE_CBUF {
-            let mut text = Vec::new();
-            if ctx.r4.as_u32() != 0 {
-                guest_bytes(memory, ctx.r4.as_u32(), &mut text);
-            }
-            log_info!("cbuf(%u): %s", ctx.r3.as_u32(), c_string(text).as_c_str());
-        }
-        crate::title::T_Cbuf_AddText.original(ctx, memory);
-    });
+    // Cbuf_AddText's trace (MW2_TRACE_CBUF) is in hooks/display_command.rs, which hooks it
+    // in every build.
 }
 
 // DB_FindXAssetHeader gives up here when a lookup fails and the loader is not running:

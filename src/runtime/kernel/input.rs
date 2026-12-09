@@ -716,6 +716,7 @@ kernel_import!(XamInputGetState, |ctx, memory| {
     let picking = friends::input(user, held);
     let guided = guide::input(user, if picking { 0 } else { held }) || picking;
     let taken = signin::input(user, if guided { 0 } else { held }) || guided;
+    crate::runtime::unlocks::tick();
     b &= !signin::GUIDE;
     if taken {
         b = 0;

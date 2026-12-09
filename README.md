@@ -21,8 +21,9 @@ Development build, tested on one console: a base PS5 (CFI-1218A) on firmware 12.
 |---|---|
 | Mode | Offline multiplayer, 1 to 4 players in split screen (**Play Locally**), with bots |
 | Bots | [Bot Warfare](https://github.com/ineedbots/iw4_bot_warfare), which the builder downloads. On by default and filling the map; set them in Play Locally → Game Setup → **Bots** |
-| Menus | Main menu: Play Locally, System Link, Options. Xbox LIVE, Download Content and Main Menu are removed |
-| Picture | 1920×1080 output; the game renders at 960×540 and is scaled 2×, upstream's 1080p preset |
+| Menus | Main menu: Play Locally, System Link, Options. Xbox LIVE, Download Content and Main Menu are removed. On the split-screen sign-in, Square changes a player's name; Select Save Device is gone |
+| Picture | 4K output, drawn at native 4K (1280×720 scaled 3×, so each of four players gets a whole 1080p view), antialiasing off. **Options → Display** sets the output (4K, 1440p, 1080p), the render resolution (4K down to 1080p) and antialiasing; changes apply the next time the game starts |
+| Unlocks | Every player is rank 70 with everything unlocked: weapons, attachments, camos, perks, killstreaks, titles, emblems, Create a Class. `MW2_UNLOCK_ALL=0` in `.env` turns it off |
 | Frame rate | 60 fps target, no frame generation. Measured results below |
 | Controllers | One DualSense per signed-in PS5 user, up to four |
 | Prompts | Xbox button icons and controller diagrams replaced with PlayStation ones |
@@ -31,7 +32,8 @@ Development build, tested on one console: a base PS5 (CFI-1218A) on firmware 12.
 
 ### Measured on the console
 
-All runs are four players, 1920×1080, scripted controller input, no screen capture.
+All runs are four players, 1920×1080, scripted controller input, no screen capture,
+unless the row says otherwise.
 
 | Run | Result |
 |---|---|
@@ -39,6 +41,8 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
 | Rust then Terminal, 6 minutes, two full matches | 59.6 fps, 99% of frames within 21.5 ms |
 | Highrise, two players | 59.8 fps |
 | Derail, four players | about 56 fps: **below target** |
+| Rust, four players, native 4K, antialiasing on | 60.0 fps, 99% of frames within 17.8 ms |
+| Derail, four players, native 4K | 55.9 fps with antialiasing off (the default), 52.1 fps with it on |
 | All 16 base maps in one 25-minute session | every map loaded and played, no crash, 57.8 fps average |
 | 65-minute soak, Terminal, Rust, Estate, Afghan in one session | no crash, 57.9 fps average, 95% of frames within 21.4 ms, 99% within 25.5 ms, longest frame 172 ms, no audio drops |
 
@@ -65,6 +69,9 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
   misbehaves, `MW2_SPLITSCREEN_CLIENTS=4` puts the stock limit back.
 - The Bots screen's Teams setting (Players vs Bots) is Bot Warfare's own and has
   not been played through.
+- **Options → Display, the Square name screen and the unlocks** were tested on a PC.
+  On the console only the 4K start has been checked (a 4K signal, drawn at 4K, no
+  faults); the menus have not been tried there yet.
 
 ## What you need
 
@@ -131,7 +138,9 @@ The result is a folder named after the build. Copy it to the console as
   loader or the console once so it tries again.
 - Start the tile. Player 1 is the PS5 user who started it.
 - Each further player signs in to their own PS5 user (a guest works) with
-  their controller, then joins from the game's split-screen menu.
+  their controller, then joins from the game's split-screen menu. Square there
+  opens a keyboard to set that player's name (Cross types, Square deletes,
+  Triangle switches case, Options saves, Circle cancels).
 - Touchpad click is the Xbox **Back** button; Options is **Start**. Press both
   together for the game's own profile screen (the PS button belongs to the console).
 - Saves, settings and logs live in `/data/mw2-ps5`. Replacing the app does not touch them.

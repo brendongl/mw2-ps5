@@ -17,11 +17,13 @@ archive=symbols(OUT/'rust.a'); final=symbols(elf)
 hooks=sorted(n for n,(_,kind) in archive.items() if kind=='T' and re.fullmatch(r'sub_[0-9A-F]{8}',n))
 build=json.loads((OUT/'build-inputs.json').read_text())
 diagnostic=build['inputs'].get('native_diagnostics',False)
-# MP TU6 diagnostic hooks: replay recorder, predicate waits, four engine log
-# functions and Cbuf_AddText (src/title.toml and src/hooks/engine_log.rs).
-extra={'sub_820E4848','sub_823F0C80','sub_8227F448','sub_8227F540','sub_8227F5E0','sub_8227F708','sub_82275C60'}
-# 65: SV_SpawnServer (hooks/split_screen_clients.rs) joined the 64.
-assert len(hooks)==(72 if diagnostic else 65),(len(hooks),'unexpected MP TU6 hook count')
+# MP TU6 diagnostic hooks: replay recorder, predicate waits and four engine log
+# functions (src/title.toml and src/hooks/engine_log.rs).
+extra={'sub_820E4848','sub_823F0C80','sub_8227F448','sub_8227F540','sub_8227F5E0','sub_8227F708'}
+# 65: SV_SpawnServer (hooks/split_screen_clients.rs) joined the 64. 66: Cbuf_AddText,
+# diagnostic only before, is in every build for the Display screen
+# (hooks/display_command.rs).
+assert len(hooks)==(72 if diagnostic else 66),(len(hooks),'unexpected MP TU6 hook count')
 assert (extra.issubset(hooks) if diagnostic else not extra.intersection(hooks))
 linkmap=(OUT/'link/hookshot.map').read_text().splitlines()
 for name in hooks:

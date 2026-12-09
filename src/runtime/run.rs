@@ -192,15 +192,23 @@ pub fn run(arguments: &[&CStr]) -> i32 {
     // Before any switch is read, the log's among them.
     let kept = settings::load(&install::folder(argc).join(".env"));
     #[cfg(target_vendor = "sie")]
+    crate::runtime::display::apply();
+    #[cfg(target_vendor = "sie")]
     platform::apply_defaults();
     send_log_to_file();
     // The shader code's lines (shaders/) in this log, stamped as the rest.
     mw2_shaders::set_log(crate::log::write_bytes);
 
     log_info!("--- MW2 recompilation runtime (%s) ---", TITLE_NAME);
+    #[cfg(feature = "diagnostics")]
+    if crate::runtime::signin::draw_name_screen() {
+        return 0;
+    }
     if !kept.is_empty() {
         log_info!("settings: %s", crate::log::c_string(kept).as_c_str());
     }
+    #[cfg(target_vendor = "sie")]
+    crate::runtime::display::report();
 
     // MW2_REPLAY_GPU: a capture of the GPU's input instead of the title (gpu_replay.rs).
     #[cfg(feature = "diagnostics")]

@@ -31,6 +31,15 @@ replaces):
   (`bots_manage_fill_mode`, `bots_manage_fill`, `bots_skill`, `bots_team`,
   `bots_team_force`) and a `ui_bots_*` dvar the row shows. The choice popups are copies
   of the rules screen's time limit popup.
+- Options (`controls`) gets DISPLAY, a copy of its first button, which opens
+  `settings_display`, made the same way: Screen Output (4K, 1440p, 1080p), Render
+  Resolution (4K, 3264x1836, 2880x1620, 1440p, 1080p) and Anti-Aliasing (Auto, On, Off).
+  A choice sets `ui_ps5_*` for the row and runs `ps5_display <setting> <value>`, which
+  the runtime saves to `/data/mw2-ps5/display.txt` (`src/runtime/display.rs`).
+- The split screen sign-in (`menu_splitscreensignin`) hides Select Save Device and
+  "Sign in to save your progress." in all four panels; `controller-labels.tsv` renames
+  Change Profile and Sign In Profile (Square) to Change Name and Set Name, which open
+  the runtime's name keyboard (`src/runtime/signin.rs`).
 
 Stock menus share items, scripts and expressions through pointers to earlier data;
 the tool gives every piece it edits a private copy first, and its `write` reads the

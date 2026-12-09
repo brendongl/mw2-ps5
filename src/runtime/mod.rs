@@ -75,6 +75,10 @@ pub mod settings;
 pub mod shadow_resolution;
 #[deny(unsafe_code)]
 pub mod signin;
+#[deny(unsafe_code)]
+pub mod unlocks;
+#[deny(unsafe_code)]
+pub mod display;
 #[cfg(feature = "diagnostics")]
 #[deny(unsafe_code)]
 pub mod stutters;

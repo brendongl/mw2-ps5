@@ -45,10 +45,13 @@ pub struct Player {
 
 const UP: u16 = 0x0001;
 const DOWN: u16 = 0x0002;
+const LEFT: u16 = 0x0004;
+const RIGHT: u16 = 0x0008;
 const START: u16 = 0x0010;
 const A: u16 = 0x1000;
 const B: u16 = 0x2000;
 const X: u16 = 0x4000;
+const Y: u16 = 0x8000;
 /// What a controller holds, at every read of it (XINPUT_GAMEPAD buttons, a stick
 /// pushed up or down counted as the d-pad, and this). The Guide button opens the
 /// screen for its controller, as it opens the console's.
@@ -84,6 +87,19 @@ struct State {
     held: [u16; USERS as usize],
     swallow: [bool; USERS as usize],
     pressed_last: u32,
+    // A, X or START: what the controller pressed last pressed. X (Square) on the split
+    // screen sign-in asks for the screen to change the profile, which here names it.
+    pressed_button: u16,
+    editor: Option<Editor>,
+}
+
+// The name screen: a keyboard the d-pad moves through.
+struct Editor {
+    user: u32,
+    text: Vec<u8>,
+    row: usize,
+    column: usize,
+    lower: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -95,6 +111,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     held: [0; USERS as usize],
     swallow: [false; USERS as usize],
     pressed_last: 0,
+    pressed_button: 0,
+    editor: None,
 });
 static OPEN: AtomicBool = AtomicBool::new(false);
 static VERSION: AtomicU64 = AtomicU64::new(0);
@@ -273,6 +291,7 @@ impl State {
     fn shut(&mut self) {
         OPEN.store(false, Relaxed);
         self.items.clear();
+        self.editor = None;
         // Whatever is held now chose something here, not in the title.
         for user in 0..USERS as usize {
             self.swallow[user] = self.held[user] != 0;
@@ -366,7 +385,11 @@ pub fn first() -> Player {
 pub fn ask() {
     let mut state = state();
     let user = state.pressed_last;
-    state.open(user);
+    if state.pressed_button == X {
+        state.edit(user);
+    } else {
+        state.open(user);
+    }
 }
 
 /// What a controller holds, at every read of it. True when the title is not to see it.
@@ -381,6 +404,7 @@ pub fn input(user: u32, buttons: u16) -> bool {
     if !OPEN.load(Relaxed) {
         if pressed & (A | X | START) != 0 {
             state.pressed_last = user;
+            state.pressed_button = [X, A, START].into_iter().find(|&button| pressed & button != 0).unwrap_or(0);
         }
         // The console's own button opens the screen whatever the title shows; not
         // while what shut a screen is still held, which Back and Start pressed one
@@ -395,6 +419,12 @@ pub fn input(user: u32, buttons: u16) -> bool {
             state.swallow[at] = buttons != 0;
         }
         return state.swallow[at];
+    }
+    if state.editor.is_some() {
+        if user == state.asking {
+            state.type_name(pressed);
+        }
+        return true;
     }
     if user == state.asking {
         let count = state.items.len() as i32;
@@ -433,6 +463,11 @@ pub fn picture(window_height: u32, image: &mut Image) -> bool {
         return true;
     }
     let mut sheet = Sheet::new(image, height, 450.0, 360.0, version);
+    if let Some(editor) = &state.editor {
+        draw_editor(&mut sheet, editor);
+        screen::dump("name", image);
+        return true;
+    }
     sheet.frame(b"SIGN IN");
     let current = &state.players[state.asking as usize];
     let mut who = format!("Controller {}", state.asking + 1).into_bytes();
@@ -464,5 +499,214 @@ pub fn picture(window_height: u32, image: &mut Image) -> bool {
     }
     sheet.buttons(326.0, &[("A", "Select"), ("B", "Back")]);
     screen::dump("signin", image);
+    true
+}
+
+// ---- the name screen ----------------------------------------------------------------
+
+/// A gamertag's longest.
+const LONGEST_NAME: usize = 15;
+const COLUMNS: usize = 10;
+// The letters' rows; the last row is the keys below.
+const LETTERS: [&[u8; COLUMNS]; 4] = [b"ABCDEFGHIJ", b"KLMNOPQRST", b"UVWXYZ-_.'", b"1234567890"];
+#[derive(Clone, Copy, PartialEq)]
+enum Key {
+    Letter(u8),
+    Space,
+    Case,
+    Delete,
+    Done,
+}
+// The last row: (key, first column, columns).
+const LAST_ROW: [(Key, usize, usize); 4] = [(Key::Space, 0, 3), (Key::Case, 3, 2), (Key::Delete, 5, 2), (Key::Done, 7, 3)];
+const ROWS: usize = LETTERS.len() + 1;
+
+fn key_at(row: usize, column: usize, lower: bool) -> Key {
+    match LETTERS.get(row) {
+        Some(letters) => {
+            let c = letters[column];
+            Key::Letter(if lower { c.to_ascii_lowercase() } else { c })
+        }
+        None => LAST_ROW.iter().find(|(_, first, n)| (*first..first + n).contains(&column)).map_or(Key::Done, |k| k.0),
+    }
+}
+
+/// The PlayStation's names for the buttons there, the Xbox's elsewhere.
+const fn button_names() -> [&'static str; 5] {
+    if cfg!(target_vendor = "sie") {
+        ["Cross", "Circle", "Square", "Triangle", "Options"]
+    } else {
+        ["A", "B", "X", "Y", "Start"]
+    }
+}
+
+impl State {
+    /// The name screen for a controller, the player's name to change.
+    fn edit(&mut self, user: u32) {
+        if OPEN.load(Relaxed) || user >= USERS || !screen::claim(screen::Which::Signin) {
+            return;
+        }
+        let current = if user == 0 { self.first().clone() } else { self.players[user as usize].clone() };
+        let mut text = if current.signed_in { current.name } else { Vec::new() };
+        text.truncate(LONGEST_NAME);
+        self.asking = user;
+        self.editor = Some(Editor { user, text, row: 0, column: 0, lower: false });
+        OPEN.store(true, Relaxed);
+        VERSION.fetch_add(1, Relaxed);
+        log_info!("signin: the name screen opens for controller %u", user);
+    }
+
+    fn type_name(&mut self, pressed: u16) {
+        let Some(editor) = self.editor.as_mut() else { return };
+        let before = (editor.row, editor.column, editor.lower, editor.text.len());
+        if pressed & UP != 0 {
+            editor.row = (editor.row + ROWS - 1) % ROWS;
+        }
+        if pressed & DOWN != 0 {
+            editor.row = (editor.row + 1) % ROWS;
+        }
+        let last = editor.row == ROWS - 1;
+        if pressed & (LEFT | RIGHT) != 0 {
+            if last {
+                // Whole keys on the last row.
+                let at = LAST_ROW.iter().position(|(_, first, n)| (*first..first + n).contains(&editor.column)).unwrap_or(0);
+                let to = if pressed & RIGHT != 0 { (at + 1) % LAST_ROW.len() } else { (at + LAST_ROW.len() - 1) % LAST_ROW.len() };
+                editor.column = LAST_ROW[to].1;
+            } else if pressed & RIGHT != 0 {
+                editor.column = (editor.column + 1) % COLUMNS;
+            } else {
+                editor.column = (editor.column + COLUMNS - 1) % COLUMNS;
+            }
+        }
+        let mut done = pressed & START != 0;
+        if pressed & A != 0 {
+            match key_at(editor.row, editor.column, editor.lower) {
+                Key::Letter(c) if editor.text.len() < LONGEST_NAME => editor.text.push(c),
+                Key::Space if editor.text.len() < LONGEST_NAME && !editor.text.is_empty() => editor.text.push(b' '),
+                Key::Case => editor.lower = !editor.lower,
+                Key::Delete => {
+                    editor.text.pop();
+                }
+                Key::Done => done = true,
+                _ => {}
+            }
+        }
+        if pressed & X != 0 {
+            editor.text.pop();
+        }
+        if pressed & Y != 0 {
+            editor.lower = !editor.lower;
+        }
+        if (editor.row, editor.column, editor.lower, editor.text.len()) != before {
+            VERSION.fetch_add(1, Relaxed);
+        }
+        if done {
+            let (user, name) = (editor.user, editor.text.trim_ascii().to_vec());
+            if !name.is_empty() {
+                self.name(user, name);
+            }
+            self.shut();
+        } else if pressed & B != 0 {
+            self.shut();
+        }
+    }
+
+    /// The player at a controller called `name`: his profile renamed, or, for one not
+    /// signed in, the profile of that name signed in, made if there is none.
+    fn name(&mut self, user: u32, name: Vec<u8>) {
+        let current = if user == 0 { self.first().clone() } else { self.players[user as usize].clone() };
+        if current.signed_in {
+            let mut book = read();
+            let Some(profile) = book.profiles.iter_mut().find(|profile| profile.id == current.id) else { return };
+            profile.name = name.clone();
+            write(&book);
+            if user == 0 {
+                self.first.name = name.clone();
+            } else {
+                self.players[user as usize].name = name.clone();
+            }
+            log_info!("signin: controller %u is now called %s", user, c_string(name).as_c_str());
+            // The title reads the names again on a change of who is signed in.
+            kernel::xam::post_notification(XN_SYS_SIGNINCHANGED, self.mask());
+            return;
+        }
+        let taken = |id: u64, state: &State| id == state.first.id || state.players.iter().any(|other| other.signed_in && other.id == id);
+        let profile = match profiles().into_iter().find(|profile| profile.name == name && !taken(profile.id, self)) {
+            Some(profile) => profile,
+            None => {
+                let mut made = new_profile();
+                let mut book = read();
+                if let Some(p) = book.profiles.iter_mut().find(|p| p.id == made.id) {
+                    p.name = name.clone();
+                    write(&book);
+                }
+                made.name = name;
+                made
+            }
+        };
+        log_info!("signin: controller %u signs in as %s", user, c_string(profile.name.clone()).as_c_str());
+        self.players[user as usize] = Player { signed_in: true, id: profile.id, name: profile.name };
+        kernel::xam::post_notification(XN_SYS_SIGNINCHANGED, self.mask());
+    }
+}
+
+fn draw_editor(sheet: &mut Sheet, editor: &Editor) {
+    sheet.frame(b"CHANGE NAME");
+    sheet.text(Font::Small, 29.0, 64.0, screen::DIM, format!("Controller {}", editor.user + 1).as_bytes());
+    // The name, with a cursor while there is room for more.
+    sheet.fill(28.0, 86.0, 422.0, 120.0, screen::BAR);
+    let mut shown = editor.text.clone();
+    if shown.len() < LONGEST_NAME {
+        shown.push(b'_');
+    }
+    sheet.text(Font::Entry, 36.0, 86.0, screen::WHITE, &shown);
+    const LEFT_EDGE: f32 = 28.0;
+    const KEY_W: f32 = 39.4;
+    const KEY_H: f32 = 32.0;
+    const TOP: f32 = 130.0;
+    for row in 0..ROWS {
+        let top = TOP + row as f32 * KEY_H;
+        let keys: Vec<(Key, usize, usize)> = if row < LETTERS.len() {
+            (0..COLUMNS).map(|c| (key_at(row, c, editor.lower), c, 1)).collect()
+        } else {
+            LAST_ROW.to_vec()
+        };
+        for (key, first, n) in keys {
+            let x0 = LEFT_EDGE + first as f32 * KEY_W;
+            let x1 = x0 + n as f32 * KEY_W - 3.0;
+            let chosen = editor.row == row && (first..first + n).contains(&editor.column);
+            sheet.fill(x0, top, x1, top + KEY_H - 3.0, if chosen { screen::AMBER } else { screen::BAR });
+            let label: Vec<u8> = match key {
+                Key::Letter(c) => vec![c],
+                Key::Space => b"Space".to_vec(),
+                Key::Case => if editor.lower { b"ABC".to_vec() } else { b"abc".to_vec() },
+                Key::Delete => b"Delete".to_vec(),
+                Key::Done => b"Done".to_vec(),
+            };
+            let w = sheet.width(Font::Small, &label);
+            let colour = if chosen { screen::BACK } else { screen::WHITE };
+            sheet.text(Font::Small, (x0 + x1) / 2.0 - w / 2.0, top + 4.0, colour, &label);
+        }
+    }
+    let [a, b, x, y, start] = button_names();
+    sheet.buttons(312.0, &[(a, "Type"), (x, "Delete"), (y, "abc")]);
+    sheet.buttons(334.0, &[(start, "Done"), (b, "Cancel")]);
+}
+
+/// MW2_DRAW_NAME_SCREEN=<file.ppm> (diagnostic builds): the name screen drawn 720 pixels
+/// tall into that file, a name half typed, and the run ends; for looking at it without a
+/// window.
+#[cfg(feature = "diagnostics")]
+pub fn draw_name_screen() -> bool {
+    let Some(path) = env::text(c"MW2_DRAW_NAME_SCREEN") else { return false };
+    let mut image = Image::default();
+    let editor = Editor { user: 1, text: b"Akumara".to_vec(), row: 2, column: 4, lower: false };
+    let mut sheet = Sheet::new(&mut image, 720, 450.0, 360.0, 1);
+    draw_editor(&mut sheet, &editor);
+    let mut bytes = format!("P6\n{} {}\n255\n", image.width, image.height).into_bytes();
+    for pixel in image.pixels.chunks_exact(4) {
+        bytes.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
+    }
+    let _ = std::fs::write(path.to_string_lossy().as_ref(), bytes);
     true
 }

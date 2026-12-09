@@ -18,6 +18,12 @@ use crate::title::T_Com_Init;
 
 guest_hook!(T_Com_Init, |ctx, memory| {
     T_Com_Init.original(ctx, memory);
+    // The Display screen's settings, as display.txt has them (runtime/display.rs).
+    for line in crate::runtime::display::menu_lines() {
+        if !console::add_text(ctx, memory, line.to_bytes()) {
+            log_warn!("display: \"%s\" was not run", line.as_c_str());
+        }
+    }
     for (name, line) in mods::settings() {
         if console::add_text(ctx, memory, line.to_bytes()) {
             log_info!("mods: %s runs \"%s\"", *name, line.as_c_str());

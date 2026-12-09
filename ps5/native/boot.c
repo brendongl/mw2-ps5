@@ -56,10 +56,14 @@ int main(int argc,char **argv) {
     return (int)(intptr_t)result;
 }
 
-/* Called by Rust after .env is read, before a worker thread or renderer starts. */
+/* Called by Rust after .env is read, before a worker thread or renderer starts.
+   The Display screen's choices (src/runtime/display.rs: 4K drawn at 4K by default) are
+   set before these, so these are only what neither it nor .env decided. */
 void mw2_ps5_defaults(void) {
     setenv("MW2_RENDER","960x540",0);
     setenv("MW2_SCALE","2",0);
+    /* Every player at rank 70 with everything unlocked (src/runtime/unlocks.rs). */
+    setenv("MW2_UNLOCK_ALL","1",0);
     setenv("MW2_FPS_LIMIT","60",0);
     /* Four views on larger maps exceed the desktop 512MiB frame arena. */
     setenv("MW2_ARENA_MB","1536",0);

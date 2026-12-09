@@ -10,6 +10,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rules = rules::xbox()?;
     let mut st = Store::new();
     let _ = reader::read_tree(&mut st, rules, reader::xbox(), ff.zone.clone(), true)?;
+    if args.get(2).is_some_and(|s| s == "allstrings") {
+        for n in 0..st.count() {
+            if let Some(v)=st.as_str(Some(NodeId(n as u32))) { println!("{n}\t{:?}",v.b); }
+        }
+        return Ok(());
+    }
     if args.get(2).is_some_and(|s| s == "strings") {
         for n in 0..st.count() {
             if let Some(v)=st.as_str(Some(NodeId(n as u32))) {
