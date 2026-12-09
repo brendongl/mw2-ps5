@@ -157,6 +157,8 @@ mod shader_preload;
 mod snapshot_delta_field_index;
 #[cfg(all(T_CL_DeltaEntity, T_CL_ParsePacketEntities))]
 mod snapshot_entity_count;
+#[cfg(all(T_SV_SpawnServer, T_Dvar_GetBool, T_Dvar_SetIntByName))]
+mod split_screen_clients;
 #[cfg(all(T_SV_CheckCommandTime, T_va, T_Com_PrintMessage))]
 mod sv_command_time_format;
 #[cfg(all(T_SV_UpdateServerCommandsToClient, T_SV_ResendReliableCommands, T_SV_DumpPendingReliableCommands))]

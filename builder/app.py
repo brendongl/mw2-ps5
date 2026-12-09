@@ -5,8 +5,8 @@
     python app.py --no-window --iso X     build in the terminal instead (pipeline.py)
 
 The page talks to this program over 127.0.0.1 with a key only it was given. Nothing is
-sent anywhere except the two things the page says: the title update download, and the
-copy to the console address the person types.
+sent anywhere except the things the page says: the title update and Bot Warfare
+downloads, and the copy to the console address the person types.
 """
 import argparse
 import ftplib

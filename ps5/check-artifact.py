@@ -20,12 +20,13 @@ diagnostic=build['inputs'].get('native_diagnostics',False)
 # MP TU6 diagnostic hooks: replay recorder, predicate waits, four engine log
 # functions and Cbuf_AddText (src/title.toml and src/hooks/engine_log.rs).
 extra={'sub_820E4848','sub_823F0C80','sub_8227F448','sub_8227F540','sub_8227F5E0','sub_8227F708','sub_82275C60'}
-assert len(hooks)==(71 if diagnostic else 64),(len(hooks),'unexpected MP TU6 hook count')
+# 65: SV_SpawnServer (hooks/split_screen_clients.rs) joined the 64.
+assert len(hooks)==(72 if diagnostic else 65),(len(hooks),'unexpected MP TU6 hook count')
 assert (extra.issubset(hooks) if diagnostic else not extra.intersection(hooks))
 linkmap=(OUT/'link/hookshot.map').read_text().splitlines()
 for name in hooks:
  assert name in final,'lost hook '+name
- # All 64 strong overrides must come from the runtime, not a guest chunk.
+ # All 65 strong overrides must come from the runtime, not a guest chunk.
  address=int(final[name][0],16)
  entries=[l for l in linkmap if 'rust.a(mw2_ps5-' in l and ':(.text.' in l
           and int(l.split()[0],16)<=address<int(l.split()[0],16)+int(l.split()[2],16)]

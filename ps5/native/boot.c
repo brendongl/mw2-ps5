@@ -63,7 +63,8 @@ void mw2_ps5_defaults(void) {
     setenv("MW2_FPS_LIMIT","60",0);
     /* Four views on larger maps exceed the desktop 512MiB frame arena. */
     setenv("MW2_ARENA_MB","1536",0);
-    setenv("MW2_MODS","ps5-prompts",0);
+    /* The PS5 mod (prompts, menus) and the bot players, when the build staged them. */
+    setenv("MW2_MODS","ps5-prompts,bot_warfare:mp",0);
     setenv("MW2_REPORT","1",0);
     setenv("MW2_FULLSCREEN","1",0);
     setenv("MW2_LOG_FILE","/data/mw2-ps5/latest.log",0);

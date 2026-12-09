@@ -435,6 +435,12 @@ T_RET_ActivateHold_IsBot = 0x82263650
 # outgoing sequence, +0x650 userinfo, +0x212D4 ping).
 T_DATA_Entities     = 0x82E2A580
 T_DATA_ServerStatic = 0x8367A010
+# Split screen's clients (hooks/split_screen_clients.rs), CoD Xe's symbols:
+# SV_SpawnServer(server, mapIsPreloaded, savegame, cheats); Dvar_GetBool(name) -> bool;
+# Dvar_SetIntByName(name, value).
+T_SV_SpawnServer      = "sub_822C0AC0"
+T_Dvar_GetBool        = "sub_8230DBD8"
+T_Dvar_SetIntByName   = "sub_8230F9A0"
 
 [sp.tu6]
 

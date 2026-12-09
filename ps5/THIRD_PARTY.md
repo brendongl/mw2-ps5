@@ -32,6 +32,14 @@ content and title-update files are private inputs and are not source deliverable
   licenses. Upstream archive provenance is retained in the private dependency;
   its old digest describes the unpatched archive. `dependencies.lock.json`
   gives the actual patched archive digest used here.
+- Bots: Bot Warfare (ineedbots/iw4_bot_warfare), the Xbox 360 build codxenon/iw4-bot-warfare-xenon
+  v2.6.0-xenon. Not in this repository or in the builder: the builder downloads the release's
+  `iw4bw-2.6.0-xenon.zip` on the user's machine, checks its SHA-256 and replaces its `mp.cfg` with
+  `ps5/assets/bot_warfare-mp.cfg`.
+- Split screen's client limit: the three instructions and the `SV_SpawnServer` step are those of
+  michaeloliverx/codxe (GPL-3.0), `src/game/iw4/mp_tu6/components/patches.cpp`,
+  `SetSplitscreenClientLimits`; here they change the recompiled code (`xtask/src/patch_generated.rs`)
+  and a hook (`src/hooks/split_screen_clients.rs`) instead of the running executable.
 - Payload SDK: ps5-payload-dev/sdk. The copy used was a prebuilt artifact; RADV's
   build provenance names
   b83202be73e930050e00de0f1b4d9ec46c0391bf; the SDK itself had no Git metadata.

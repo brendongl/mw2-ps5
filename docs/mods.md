@@ -178,8 +178,16 @@ branch; the rest is the scripts'. The level's end forgets what was set.
 
 Bots are the host's, clients of its server: a joining copy gets them as it gets any player
 of the host's, and, the mods being in the fingerprint, has the same mods. Split screen
-gives the server four clients, which CoD Xe enlarges by rewriting three instructions (read
-in its source, not tried here); a recompiled image cannot take that, and it is not done.
+gives the server four clients: three instructions load 4 where a game of another kind reads
+`sv_maxclients`. CoD Xe rewrites them in the running executable; a recompiled image cannot
+take that, so the build changes the three statements they are recompiled to, to 18
+(`xtask/src/patch_generated.rs`, TU6 multiplayer only: each must be the one such statement
+in its function, or the build stops), and a hook sets `sv_maxclients` to 18 as a split
+screen server starts (`src/hooks/split_screen_clients.rs`). `MW2_SPLITSCREEN_CLIENTS` (4 to
+18, default 18) sets the number; 4 is the stock game. Measured on the host (llvmpipe): a
+split screen game on mp_rust with Bot Warfare's map fill had 8 clients, the player and 7 bots,
+and with two local players 2 and 6 bots, both views getting the match's splashes; before the
+change, 4 and 3 bots.
 
 Bot Warfare ([ineedbots/iw4_bot_warfare](https://github.com/ineedbots/iw4_bot_warfare),
 its CoD Xe build) is a folder of scripts, waypoints and names, `_codxe/mods/bot_warfare/`

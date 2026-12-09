@@ -16,13 +16,14 @@
   var closed = false;
 
   // What the disc's bands are worth: wider where a step takes longer.
-  var WEIGHT = { check: 1, update: 1, extract: 4, recompile: 3, prompts: 1, compile: 12, stage: 2 };
+  var WEIGHT = { check: 1, update: 1, bots: 1, extract: 4, recompile: 3, prompts: 1, compile: 12, stage: 2 };
   var HINT = {
     check: "Looking at disk space and the builder's own files.",
     update: "One 1.6 MB download, checked before it is used.",
+    bots: "Bot Warfare, the bot players mod: a 3 MB download, checked before it is used.",
     extract: "Copying the game's files off your disc image. About 7 GB.",
     recompile: "Turning the Xbox 360 program into source code for the PS5. A few minutes.",
-    prompts: "Redrawing the button icons and controller diagrams as PlayStation ones.",
+    prompts: "Redrawing the button icons and controller diagrams as PlayStation ones, and adding the Bots menu.",
     compile: "The long one: a minute or two on a fast computer, up to a quarter of an hour on a slow one. It will be busy and loud; that is normal.",
     stage: "Collecting everything into one folder."
   };

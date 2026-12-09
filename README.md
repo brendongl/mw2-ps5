@@ -19,13 +19,15 @@ Development build, tested on one console: a base PS5 (CFI-1218A) on firmware 12.
 
 | | |
 |---|---|
-| Mode | Offline multiplayer, 1 to 4 players in split screen |
+| Mode | Offline multiplayer, 1 to 4 players in split screen (**Play Locally**), with bots |
+| Bots | [Bot Warfare](https://github.com/ineedbots/iw4_bot_warfare), which the builder downloads. On by default and filling the map; set them in Play Locally → Game Setup → **Bots** |
+| Menus | Main menu: Play Locally, System Link, Options. Xbox LIVE, Download Content and Main Menu are removed |
 | Picture | 1920×1080 output; the game renders at 960×540 and is scaled 2×, upstream's 1080p preset |
 | Frame rate | 60 fps target, no frame generation. Measured results below |
 | Controllers | One DualSense per signed-in PS5 user, up to four |
 | Prompts | Xbox button icons and controller diagrams replaced with PlayStation ones |
 | Saves | Ranks, stats and settings per player, kept across updates |
-| Not included | Campaign, Spec Ops, online, LAN, bots, DLC maps |
+| Not included | Campaign, Spec Ops, online, LAN, DLC maps |
 
 ### Measured on the console
 
@@ -55,6 +57,12 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
   Ranks and stats are tested.
 - **Other consoles and firmware versions** are untested.
 - The Xbox button names in a few text strings may remain. Report any you see.
+- **Bots beyond four players in split screen** come from raising the game's
+  split-screen limit of four to 18 players, as CoD Xe does on a modded Xbox 360.
+  Tested on a PC (8 players: two local players and six bots), **not yet on the
+  console**. If it misbehaves, `MW2_SPLITSCREEN_CLIENTS=4` puts the stock limit back.
+- The Bots screen's Teams setting (Players vs Bots) is Bot Warfare's own and has
+  not been played through.
 
 ## What you need
 
@@ -80,10 +88,11 @@ on Linux. A page opens in your browser:
    `output/PPSA93342` to `/data/homebrew` yourself.
 
 Nothing has to be installed. The builder carries its own compilers and reads
-the game from your disc image on your computer; it contains no game. Its one
-download is title update 6 (1.6 MB), the patch the supported game version
-needs, fetched from the same public archive at the same pinned revision as
-upstream's launcher and checked by SHA-256 before use. On Linux it needs a C
+the game from your disc image on your computer; it contains no game. It downloads
+two things, each checked by SHA-256 before use: title update 6 (1.6 MB), the
+patch the supported game version needs, from the same public archive at the
+same pinned revision as upstream's launcher; and Bot Warfare 2.6.0 (3 MB), the
+Xbox 360 build of the bot mod, from its release on GitHub. On Linux it needs a C
 compiler (`sudo apt install gcc`).
 
 What has been tested: a full build with the Linux builder inside a bare

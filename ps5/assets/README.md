@@ -1,4 +1,4 @@
-# Native PlayStation prompts
+# Native PlayStation prompts and menus
 
 `python3 ps5/assets/build-prompts.py --out /absolute/fresh/private/directory`
 uses the owned `mw2/game` fastfiles, Rust1.97.1 and Python/Pillow. The host Vulkan
@@ -15,6 +15,26 @@ the private mod is selected with `MW2_MODS=ps5-prompts`.
 
 The build also replaces the controller diagrams with original DualSense artwork,
 player badges with numbered icons, and five literal controller labels.
+
+The same mod carries the menu changes, made by `mapport/examples/ps5_menus.rs` on the
+prompt-patched `ui_mp.ff` and on title update 6's `patch_mp.ff` (which a mod's copy
+replaces):
+
+- main menu: PLAY LOCALLY (was Split Screen, and focused first), SYSTEM LINK, OPTIONS.
+  Xbox LIVE, Download Content and the return to the campaign's menu are hidden, not
+  removed: other menus share their data.
+- Play Locally's setup screen is titled PLAY LOCALLY; its Game Setup's Xbox LIVE
+  Unlocks entry (online stats, which this port has none of) becomes BOTS.
+- BOTS opens `settings_bots`, a copy of the deathmatch rules screen: Number of Bots
+  (Fill the Map, None, 1 to 14), Difficulty (Mixed, Recruit, Regular, Hardened,
+  Veteran) and Teams (Mixed, Players vs Bots). Each choice sets Bot Warfare's dvars
+  (`bots_manage_fill_mode`, `bots_manage_fill`, `bots_skill`, `bots_team`,
+  `bots_team_force`) and a `ui_bots_*` dvar the row shows. The choice popups are copies
+  of the rules screen's time limit popup.
+
+Stock menus share items, scripts and expressions through pointers to earlier data;
+the tool gives every piece it edits a private copy first, and its `write` reads the
+file back. Every other menu of both files is unchanged (compared menu by menu).
 
 Current remaining acceptance: full label audit and actual
 native menu/gameplay/settings captures at one through four players. Generated art

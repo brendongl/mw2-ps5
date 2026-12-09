@@ -11,7 +11,7 @@ tracked files include game data.
 inputs.json names where the host tools are on the packaging machine (builder/PACKAGING.md
 says how each is made):
 
-    {"hosttools": {"linux": DIR, "windows": DIR},   xtask, ps5_prompts, XenonRecomp, XenonAnalyse, ps5-native-tool
+    {"hosttools": {"linux": DIR, "windows": DIR},   xtask, ps5_prompts, ps5_menus, XenonRecomp, XenonAnalyse, ps5-native-tool
      "llvm": {"linux": DIR, "windows": DIR},        LLVM 18.1.8: bin/clang, ld.lld, llvm-ar, llvm-nm, llvm-objcopy, lib/clang
      "python": {"linux": DIR, "windows": DIR},      CPython 3.12 (python-build-standalone) with Pillow
      "rust": {"linux": DIR, "windows": DIR},        Rust 1.97.1: rustc, cargo, the host's std (and rust-mingw on Windows)
@@ -128,7 +128,7 @@ def tools_tree(dest, system, inputs):
     copy(P / "deps/SDL/src/video/khronos", dest / "sdl-install/khronos")
     copy(P / "deps/SDL/LICENSE.txt", dest / "sdl-install/LICENSE.txt")
     # The host tools.
-    for name in ("xtask", "ps5_prompts", "XenonRecomp", "XenonAnalyse", "ps5-native-tool"):
+    for name in ("xtask", "ps5_prompts", "ps5_menus", "XenonRecomp", "XenonAnalyse", "ps5-native-tool"):
         copy(pathlib.Path(inputs["hosttools"][system]) / (name + exe), dest / "bin" / (name + exe))
         if not windows:
             os.chmod(dest / "bin" / name, 0o755)

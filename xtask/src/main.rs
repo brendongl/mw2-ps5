@@ -13,6 +13,7 @@
 mod check_hooks;
 mod disc;
 mod generate;
+mod patch_generated;
 mod title_table;
 
 use std::fs;
@@ -560,6 +561,10 @@ fn recompile(options: &Options, title: &Title) -> Result {
     }
     println!("==> 7. kernel import stubs (into {rust}/)");
     generate::kernel_stubs(Path::new(&rust))?;
+    if title.name == "mp" && title.version == "tu6" {
+        println!("==> 7b. split screen's clients, as CoD Xe makes them (into {rust}/)");
+        patch_generated::split_screen_clients(Path::new(&rust))?;
+    }
     check_chunk_count(title, &rust)?;
     #[cfg(unix)]
     if !generated_in_place() {

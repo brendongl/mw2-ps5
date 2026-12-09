@@ -30,7 +30,7 @@ packing machine:
 
 | Key | What | How it is made |
 |---|---|---|
-| `hosttools.linux` | `xtask`, `ps5_prompts`, `XenonRecomp`, `XenonAnalyse`, `ps5-native-tool` | below |
+| `hosttools.linux` | `xtask`, `ps5_prompts`, `ps5_menus`, `XenonRecomp`, `XenonAnalyse`, `ps5-native-tool` | below |
 | `hosttools.windows` | the same as `.exe` | below |
 | `llvm.linux`, `llvm.windows` | LLVM 18.1.8: `bin/clang`, `ld.lld`, `llvm-ar`, `llvm-nm`, `llvm-objcopy`, `lib/clang` | the official release, trimmed. Linux needs `lib/libtinfo.so.5` beside it: take Ubuntu 18.04's (`libtinfo5` 6.1), which runs on glibc 2.27 and later |
 | `python.linux`, `python.windows` | CPython 3.12 with Pillow | python-build-standalone `install_only`, `pip install pillow`. On Windows add a `sitecustomize.py` that writes text files with LF endings |
@@ -50,8 +50,9 @@ Static, so they run on any distribution and need no runtime on Windows:
 # Rust tools (rustup target add x86_64-unknown-linux-musl x86_64-pc-windows-gnullvm --toolchain 1.97.1)
 cd xtask && cargo +1.97.1 build --release --target x86_64-unknown-linux-musl
 LIBRARY_PATH=<dir with an empty libvulkan.a> \
-  cargo +1.97.1 build --release -p mw2-mapport --example ps5_prompts --target x86_64-unknown-linux-musl
-# and both again with --target x86_64-pc-windows-gnullvm
+  cargo +1.97.1 build --release -p mw2-mapport --example ps5_prompts --example ps5_menus \
+  --target x86_64-unknown-linux-musl
+# and all three again with --target x86_64-pc-windows-gnullvm
 #   --config "target.x86_64-pc-windows-gnullvm.linker='<llvm-mingw>/bin/x86_64-w64-mingw32-clang'"
 
 # The recompiler
