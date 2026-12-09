@@ -877,6 +877,6 @@ fn main() -> Res<()> {
             ui(&mut st, &tree)?;
             write(&mut st, &tree, Path::new(&args[3]))
         }
-        _ => Err("usage: ps5_menus probe|events|roundtrip|patch|ui ...".into()),
+        _ => Err("usage: ps5_menus probe|list|events|roundtrip|patch|ui ...".into()),
     }
 }
