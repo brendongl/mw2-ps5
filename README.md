@@ -59,8 +59,10 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
 - The Xbox button names in a few text strings may remain. Report any you see.
 - **Bots beyond four players in split screen** come from raising the game's
   split-screen limit of four to 18 players, as CoD Xe does on a modded Xbox 360.
-  Tested on a PC (8 players: two local players and six bots), **not yet on the
-  console**. If it misbehaves, `MW2_SPLITSCREEN_CLIENTS=4` puts the stock limit back.
+  Tested on a PC (8 players: two local players and six bots); on the console the
+  menus, the Bots screen and bots in a match work. Three or four local players
+  with a full map of bots are not tested on the console yet. If it
+  misbehaves, `MW2_SPLITSCREEN_CLIENTS=4` puts the stock limit back.
 - The Bots screen's Teams setting (Players vs Bots) is Bot Warfare's own and has
   not been played through.
 
