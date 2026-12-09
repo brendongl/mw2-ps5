@@ -3,6 +3,10 @@
 You end up with a folder to copy to your own console. Nothing in it may be
 shared: it contains the game data from your disc and code generated from it.
 
+**Most people want the builder instead**: one download, no setup, Windows or
+Linux. See "Building: the easy way" in the [README](../README.md). This page
+is the manual route for people working on the port.
+
 Everything below was done on Ubuntu 24.04, x86-64. Deeper notes on how the port
 works are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -102,6 +106,12 @@ does not start, run this first and include that log in your report.
 Copy the staged folder to the console as `/data/homebrew/PPSA93342`, keeping
 its contents exactly as they are, and let your homebrew setup register it
 (ShadowMountPlus picks up folders in `/data/homebrew`). About 7.3 GB.
+
+The tile is called **MW2 Recompiled**. ShadowMountPlus will not add a tile for
+a folder without `sce_sys/icon0.png`, and after two failed tries it ignores
+that title until it is restarted. The build includes the icon
+(`ps5/sce_sys/icon0.png`); if a folder from before 2026-12-09 is on your
+console, replace it and restart the loader once.
 
 To update later, replace `eboot.bin` (and anything else that changed) in that
 folder. Never delete `/data/mw2-ps5`: that is where saves and settings live.

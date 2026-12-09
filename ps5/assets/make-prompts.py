@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Generate DualSense glyphs for an owned decoded atlas; no game assets distributed."""
+import os
+# The label font: DejaVu Sans Bold. MW2_PS5_FONT names the builder bundle's copy.
+FONT=os.environ.get('MW2_PS5_FONT') or '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 import argparse,json,pathlib
 from PIL import Image,ImageDraw,ImageFont
 p=argparse.ArgumentParser();p.add_argument('atlas',type=pathlib.Path);p.add_argument('regions',type=pathlib.Path);p.add_argument('output',type=pathlib.Path);a=p.parse_args()
@@ -30,7 +33,7 @@ def icon(code,w,h):
  else:
   label={5:'L1',6:'R1',18:'L2',19:'R2',16:'L',17:'R',188:'L3',189:'R3'}[code]
   d.rounded_rectangle((m,m,W-m,H-m),radius=3*s,fill=dark,outline=edge,width=s)
-  size=int(min(H*.62,W*.73/len(label)*1.6));f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',size)
+  size=int(min(H*.62,W*.73/len(label)*1.6));f=ImageFont.truetype(FONT,size)
   box=d.textbbox((0,0),label,font=f);d.text(((W-(box[2]-box[0]))/2-box[0],(H-(box[3]-box[1]))/2-box[1]),label,font=f,fill=white)
  return im.resize((w,h),Image.Resampling.LANCZOS)
 im=Image.open(a.atlas).convert('RGBA');seen={};report=[]

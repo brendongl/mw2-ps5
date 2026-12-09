@@ -174,8 +174,27 @@ impl Title {
     }
 }
 
+// MW2_ROOT names the tree for an xtask built elsewhere than it runs (the PS5 builder
+// ships one built): the folder it was compiled in is not on the player's machine.
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+    match std::env::var_os("MW2_ROOT") {
+        Some(root) => PathBuf::from(root),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf(),
+    }
+}
+
+// MW2_XENON_DIR: a folder holding XenonRecomp and XenonAnalyse already built, which
+// are then neither fetched nor built here (the PS5 builder ships them: a player's
+// machine has no cmake, and its tree is no git checkout).
+fn xenon_prebuilt() -> Option<PathBuf> {
+    std::env::var_os("MW2_XENON_DIR").map(PathBuf::from)
+}
+
+// MW2_GENERATED_IN_PLACE=1: the recompiled tree is written as generated/ itself rather
+// than beside it with a link, for a file system or a user that makes no symbolic link
+// (Windows without developer mode).
+fn generated_in_place() -> bool {
+    cfg!(windows) || std::env::var_os("MW2_GENERATED_IN_PLACE").is_some_and(|value| value == "1")
 }
 
 fn jobs() -> String {
@@ -328,11 +347,21 @@ fn xenon_build() -> Result {
 }
 
 fn prepare(options: &Options, title: &Title) -> Result {
-    println!("==> 1. XenonRecomp-rs");
-    xenon_checkout()?;
+    if let Some(folder) = xenon_prebuilt() {
+        println!("==> 1-2. XenonRecomp and XenonAnalyse from {}", folder.display());
+        for name in ["XenonRecomp", "XenonAnalyse"] {
+            if !xenon_program(name).is_file() {
+                return Err(format!("no {} (MW2_XENON_DIR)", xenon_program(name).display()));
+            }
+        }
+        fs::create_dir_all(XENON_BUILD).map_err(|e| format!("{XENON_BUILD}: {e}"))?;
+    } else {
+        println!("==> 1. XenonRecomp-rs");
+        xenon_checkout()?;
 
-    println!("==> 2. build XenonRecomp / XenonAnalyse");
-    xenon_build()?;
+        println!("==> 2. build XenonRecomp / XenonAnalyse");
+        xenon_build()?;
+    }
 
     println!("==> 3. extract the executables from the ISO (XDVDFS)");
     let iso = match options.iso.as_deref().map(Path::new) {
@@ -412,7 +441,12 @@ fn prepare(options: &Options, title: &Title) -> Result {
         for name in listing(Path::new("mw2/game"))? {
             let link = game.join(&name);
             if Path::new("mw2/game").join(&name).exists() && !Path::new(UPDATE).join(&name).exists() && !link.exists() {
+                #[cfg(unix)]
                 std::os::unix::fs::symlink(Path::new("../../game").join(&name), &link)
+                    .map_err(|e| format!("{}: {e}", link.display()))?;
+                #[cfg(not(unix))]
+                fs::hard_link(Path::new("mw2/game").join(&name), &link)
+                    .or_else(|_| fs::copy(Path::new("mw2/game").join(&name), &link).map(|_| ()))
                     .map_err(|e| format!("{}: {e}", link.display()))?;
             }
         }
@@ -437,7 +471,10 @@ fn prepare(options: &Options, title: &Title) -> Result {
 }
 
 fn xenon_program(name: &str) -> PathBuf {
-    root().join(XENON_BUILD).join(name).join(name)
+    match xenon_prebuilt() {
+        Some(folder) => folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+        None => root().join(XENON_BUILD).join(name).join(name),
+    }
 }
 
 // XenonRecomp runs in config/ with the paths it always had: they reach its output.
@@ -474,7 +511,7 @@ fn check_chunk_count(title: &Title, rust: &str) -> Result {
 }
 
 fn recompile(options: &Options, title: &Title) -> Result {
-    let rust = format!("{}_rs", title.ppc);
+    let rust = if generated_in_place() { "generated".to_string() } else { format!("{}_rs", title.ppc) };
     // A release build writes the return address only where something reads it
     // (XenonRecomp's --minimal-lr): the hooks and the kernel imports. A diagnostics
     // build writes it at every call, for the pacing trace's walk of guest frames.
@@ -524,12 +561,15 @@ fn recompile(options: &Options, title: &Title) -> Result {
     println!("==> 7. kernel import stubs (into {rust}/)");
     generate::kernel_stubs(Path::new(&rust))?;
     check_chunk_count(title, &rust)?;
-    let link = Path::new("generated");
-    if fs::read_link(link).ok().as_deref() != Some(Path::new(&rust)) {
-        if link.symlink_metadata().is_ok() {
-            fs::remove_file(link).map_err(|e| format!("generated: {e}"))?;
+    #[cfg(unix)]
+    if !generated_in_place() {
+        let link = Path::new("generated");
+        if fs::read_link(link).ok().as_deref() != Some(Path::new(&rust)) {
+            if link.symlink_metadata().is_ok() {
+                fs::remove_file(link).map_err(|e| format!("generated: {e}"))?;
+            }
+            std::os::unix::fs::symlink(&rust, link).map_err(|e| format!("generated: {e}"))?;
         }
-        std::os::unix::fs::symlink(&rust, link).map_err(|e| format!("generated: {e}"))?;
     }
     // Written only when it changes: build.rs takes a change for a new title.
     write_if_changed("generated.title", &format!("{} {}\n", title.name, title.version))?;

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>MW2 for PS5 builder</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <p class="name">MW2 for PS5 <span>builder</span></p>
+  <p class="about">Makes the PS5 app from your own Xbox 360 disc, on this computer.</p>
+  <button type="button" class="quiet" id="quit">Close the builder</button>
+</header>
+
+<p class="gone" id="gone" hidden>The builder is not running any more. Start it again from its folder, then use the page it opens.</p>
+
+<main>
+  <section class="reading" aria-labelledby="headline">
+    <svg id="disc" class="disc" viewBox="-200 -200 400 400" role="img" aria-label="Build progress">
+      <circle class="disc-edge" r="196"/>
+      <g id="bands"></g>
+      <circle class="disc-hub" r="50"/>
+      <circle class="disc-hole" r="17"/>
+    </svg>
+    <div class="status" aria-live="polite">
+      <p class="eyebrow" id="eyebrow"></p>
+      <h1 id="headline"></h1>
+      <p class="detail" id="detail"></p>
+      <p class="hint" id="hint"></p>
+    </div>
+  </section>
+
+  <div class="stages">
+    <section class="stage" id="stage-disc" aria-labelledby="h-disc">
+      <h2 id="h-disc"><span class="n">1</span>Your disc image</h2>
+      <p class="lead">The .iso of your own Modern Warfare 2 disc for Xbox 360, the USA/Europe one.</p>
+      <div class="row">
+        <label class="sr" for="iso">Path to the disc image</label>
+        <input id="iso" class="path" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the file's path here">
+        <button type="button" id="browse">Choose file</button>
+      </div>
+      <p class="note" id="iso-note"></p>
+    </section>
+
+    <section class="stage" id="stage-build" aria-labelledby="h-build">
+      <h2 id="h-build"><span class="n">2</span>Build</h2>
+      <ol class="steps" id="steps"></ol>
+      <div class="row actions">
+        <button type="button" class="primary" id="build">Build</button>
+        <button type="button" id="stop" hidden>Stop</button>
+        <p class="facts" id="facts"></p>
+      </div>
+      <div class="problem" id="build-problem" hidden>
+        <p class="tag">Stopped</p>
+        <p class="what" id="build-what"></p>
+        <p class="todo" id="build-todo"></p>
+      </div>
+    </section>
+
+    <section class="stage" id="stage-send" aria-labelledby="h-send">
+      <h2 id="h-send"><span class="n">3</span>Send to your PS5</h2>
+      <p class="lead" id="send-lead"></p>
+      <div class="row">
+        <div class="field grow">
+          <label for="host">Console address</label>
+          <input id="host" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="192.168.1.50">
+        </div>
+        <div class="field port">
+          <label for="port">FTP port</label>
+          <input id="port" type="text" inputmode="numeric" autocomplete="off" placeholder="auto">
+        </div>
+        <button type="button" class="primary" id="send">Send</button>
+        <button type="button" id="send-stop" hidden>Stop</button>
+      </div>
+      <div class="bar" id="send-bar" hidden><div id="send-fill"></div></div>
+      <p class="note" id="send-note"></p>
+      <div class="problem" id="send-problem" hidden>
+        <p class="tag">Not sent</p>
+        <p class="what" id="send-what"></p>
+        <p class="todo" id="send-todo"></p>
+      </div>
+      <p class="aside">Or copy it yourself: <button type="button" class="link" id="open">open the folder</button> and put
+        <code>PPSA93342</code> in <code>/data/homebrew</code> on the console.</p>
+    </section>
+  </div>
+</main>
+
+<details class="log" id="log-box">
+  <summary>Build log</summary>
+  <pre id="log" tabindex="0"></pre>
+  <p><a id="log-save" href="#">Save the whole log as a file</a> to attach when you ask for help.</p>
+</details>
+
+<footer>
+  <p>The app folder this makes contains your game. Keep it to yourself.</p>
+  <p id="version"></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

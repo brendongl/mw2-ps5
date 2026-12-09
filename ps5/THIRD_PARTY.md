@@ -6,8 +6,13 @@ content and title-update files are private inputs and are not source deliverable
 
 - MW2: PaulCombal/mw2-recompiled, cea159bb9467b3dfe39d7675d7b94d1285465030.
   XenonRecomp-rs submodule: 64cecfb663653ec4c73643e5ccc9aeb3bed0bf2a.
-- PS5 link/startup approach: rimidalv333/longshot-oberon. `tools/link.sh` is adapted from its GPL-3.0-or-later
-  script; the combined work uses GPLv3. Original headers remain in dependencies.
+- PS5 link/startup approach: rimidalv333/longshot-oberon. `tools/link.py` is adapted from its GPL-3.0-or-later
+  `ps5/tools/link.sh` and `link.py`; the combined work uses GPLv3. Original headers remain in dependencies.
+  The one-click builder (`builder/`) follows the shape of its bundled-toolchain builder (`build.cmd`, `build.sh`);
+  the Windows `ps5-native-tool.exe` and the trimmed LLVM and Python the builder ships come from its release.
+- Builder window typeface: Archivo (Omnibus-Type), SIL Open Font License 1.1, `builder/ui/fonts/Archivo-OFL.txt`.
+  The home-screen icon (`ps5/sce_sys/icon0.png`) is original artwork drawn by `ps5/sce_sys/make-icon.py`; its
+  letters are outlines of the same typeface.
 - PS5 SDL3 driver and patching approach: bystritskiy/speedbreaker-ps5,
   80676e487d8f06e43ee18067c2ed7760d3928f34. Vulkan glue declares MIT;
   audio driver declares zlib (SDL's license). `native/mmap.cpp` and pad API/test

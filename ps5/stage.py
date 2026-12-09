@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Stage a private, content-complete development app; no deployment or publication."""
-import argparse,json,pathlib,subprocess,tempfile
+import argparse,json,os,pathlib,shutil,subprocess,sys,tempfile
 from provenance import P,ROOT,inputs,digest,sha
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build-dir',type=pathlib.Path,default=P/'out/game-native')
 parser.add_argument('--prompts-dir',type=pathlib.Path,help='Private build-prompts.py output; required for MVP staging')
+parser.add_argument('--dest',type=pathlib.Path,help='Stage into exactly this new directory instead of ps5/dist/<title>-<build>')
+parser.add_argument('--link',action='store_true',help='Hard-link the game data instead of copying it (same disk only; falls back to a copy)')
 parser.add_argument('--verify',type=pathlib.Path,help='Verify an already staged directory against its manifest')
 args=parser.parse_args()
 def check(stage):
@@ -13,7 +15,7 @@ def check(stage):
   file=stage/name
   if file.is_symlink() or not file.is_file() or file.stat().st_size!=item['bytes'] or sha(file)!=item['sha256']:
    raise SystemExit('staged file mismatch: '+name)
- actual={str(f.relative_to(stage)) for f in stage.rglob('*') if f.is_file() and f!=stage/'manifest.json'}
+ actual={f.relative_to(stage).as_posix() for f in stage.rglob('*') if f.is_file() and f!=stage/'manifest.json'}
  if actual!=set(manifest['files']):raise SystemExit('unexpected or missing staged files')
  print('Verified',len(actual),'files; console execution and performance remain untested.')
 if args.verify:
@@ -29,28 +31,38 @@ for name in required:
  if file.is_symlink() or not file.is_file() or file.stat().st_size!=item['bytes'] or sha(file)!=item['sha256']:raise SystemExit('prompt asset mismatch: '+name)
  if sha(ROOT/'mw2/game'/name)!=pm['owned_inputs'][name]:raise SystemExit('prompt mod built from different owned input: '+name)
 build_dir=args.build_dir.resolve()
-subprocess.run(['python3',P/'check-artifact.py','--build-dir',build_dir],check=True)
+subprocess.run([sys.executable,P/'check-artifact.py','--build-dir',build_dir],check=True)
 build=json.loads((build_dir/'build-inputs.json').read_text())
 if build['inputs']!=inputs(diagnostics=build['inputs'].get('native_diagnostics',False),automation=build['inputs'].get('native_automation',False)):raise SystemExit('source/image changed after build; rebuild before staging')
 param=json.loads((P/'param.json').read_text());title=param['titleId']
 source=build_dir/'dist'/title
 if sha(source/'eboot.bin')!=build['self_sha256']:raise SystemExit('SELF changed after build')
-parent=P/'dist';parent.mkdir(exist_ok=True)
-dest=parent/(title+'-'+build['self_sha256'][:12])
+dest=args.dest.resolve() if args.dest else P/'dist'/(title+'-'+build['self_sha256'][:12])
+parent=dest.parent;parent.mkdir(parents=True,exist_ok=True)
+def place(source,target):
+ # One file. A hard link costs no disk and no time; a copy is the fallback.
+ if args.link:
+  try:os.link(source,target);return
+  except OSError:pass
+ shutil.copyfile(source,target)
+def place_tree(source,target):
+ for file in sorted(source.rglob('*')):
+  if file.is_dir():continue
+  out=target/file.relative_to(source);out.parent.mkdir(parents=True,exist_ok=True);place(file,out)
 if dest.exists():check(dest);print(dest);raise SystemExit(0)
 with tempfile.TemporaryDirectory(prefix='stage-',dir=parent) as temp:
  staging=pathlib.Path(temp)/title
- subprocess.run(['cp','-a','--reflink=auto',source,staging],check=True)
- subprocess.run(['cp','--reflink=auto',ROOT/'mw2/default_mp.xex',staging/'default_mp.xex'],check=True)
- subprocess.run(['cp','-a','--reflink=auto',ROOT/'mw2/game',staging/'game'],check=True)
+ shutil.copytree(source,staging)
+ place(ROOT/'mw2/default_mp.xex',staging/'default_mp.xex')
+ place_tree(ROOT/'mw2/game',staging/'game')
  mod=staging/'mods/ps5-prompts';mod.mkdir(parents=True)
- for name in sorted(required):subprocess.run(['cp','--reflink=auto',prompts/name,mod/name],check=True)
+ for name in sorted(required):shutil.copyfile(prompts/name,mod/name)
  (staging/'DEVELOPMENT.txt').write_text('MW2 native PS5 development build. No PS5 execution or performance claim.\nSaves/logs: /data/mw2-ps5. Keep this directory intact when replacing the app.\nOwned game content: private use; do not publish this package.\n')
  manifest={'title_id':title,'input_digest':build['input_digest'],'self_sha256':build['self_sha256'],
            'console_verified':False,'files':{}}
  for file in sorted(staging.rglob('*')):
   if file.is_symlink():raise SystemExit('unexpected symlink in staged app: '+str(file))
-  if file.is_file():manifest['files'][str(file.relative_to(staging))]={'bytes':file.stat().st_size,'sha256':sha(file)}
+  if file.is_file():manifest['files'][file.relative_to(staging).as_posix()]={'bytes':file.stat().st_size,'sha256':sha(file)}
  (staging/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
  check(staging)
  staging.rename(dest)

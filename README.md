@@ -63,13 +63,40 @@ All runs are four players, 1920×1080, scripted controller input, no screen capt
   This project does not help with any of that.
 - An Xbox 360 disc of Modern Warfare 2 that you own, dumped to an ISO: the
   USA/Europe disc, version 1.0.557, the one upstream supports.
-- Title update 6 for that disc.
-- A Linux x86-64 PC with about 30 GB free.
+- A Windows or Linux x86-64 PC with about 14 GB free.
 - One PS5 user signed in per controller.
 
-## Building
+## Building: the easy way
 
-The full walk-through is in [ps5/BUILDING.md](ps5/BUILDING.md). In short:
+Download the **builder** for your system from the
+[releases page](https://github.com/brendongl/mw2-ps5/releases), unpack it, and
+start it: `Build MW2 for PS5` on Windows (double-click), `./build-mw2-ps5.sh`
+on Linux. A page opens in your browser:
+
+1. Choose your disc image.
+2. Press **Build**. It takes 3 to 20 minutes depending on the computer, and
+   carries on where it was if it is stopped.
+3. Type your console's address and press **Send**, or copy the folder
+   `output/PPSA93342` to `/data/homebrew` yourself.
+
+Nothing has to be installed. The builder carries its own compilers and reads
+the game from your disc image on your computer; it contains no game. Its one
+download is title update 6 (1.6 MB), the patch the supported game version
+needs, fetched from the same public archive at the same pinned revision as
+upstream's launcher and checked by SHA-256 before use. On Linux it needs a C
+compiler (`sudo apt install gcc`).
+
+What has been tested: a full build with the Linux builder inside a bare
+Ubuntu 20.04 container, and a full build with the Windows builder under Wine,
+whose result ran on the console. **The Windows builder has not been run on a
+real Windows PC yet.** If it fails for you, open an issue and attach the log
+the page offers. How the bundles are made is in
+[builder/PACKAGING.md](builder/PACKAGING.md).
+
+## Building by hand
+
+For development, on Linux. The full walk-through is in
+[ps5/BUILDING.md](ps5/BUILDING.md). In short:
 
 ```
 git clone --recursive https://github.com/brendongl/mw2-ps5 && cd mw2-ps5
@@ -87,6 +114,10 @@ The result is a folder named after the build. Copy it to the console as
 
 ## Playing
 
+- The app appears on the home screen as **MW2 Recompiled** once your homebrew
+  loader has picked the folder up. ShadowMountPlus needs the icon the build
+  now includes; if you installed an earlier build that had none, restart the
+  loader or the console once so it tries again.
 - Start the tile. Player 1 is the PS5 user who started it.
 - Each further player signs in to their own PS5 user (a guest works) with
   their controller, then joins from the game's split-screen menu.

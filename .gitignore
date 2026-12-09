@@ -24,6 +24,8 @@ config/*_switch_tables*.toml
 # ---- build directories (cargo xtask build) ----
 build*/
 out/
+# The one-click builder's own source is not a build directory.
+!/builder/
 
 # ---- editor / OS ----
 .vscode/

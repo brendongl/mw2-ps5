@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Original schematic DualSense artwork, aligned to the game's controller diagram."""
+import os
+# The label font: DejaVu Sans Bold. MW2_PS5_FONT names the builder bundle's copy.
+FONT=os.environ.get('MW2_PS5_FONT') or '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 import argparse,pathlib
 from PIL import Image,ImageDraw,ImageFont
 p=argparse.ArgumentParser();p.add_argument('output',type=pathlib.Path);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False)
@@ -12,7 +15,7 @@ def ellipse(box,fill,outline=None,width=1):d.ellipse(tuple(int(x*S) for x in box
 def rect(box,fill,r=4,outline=None,width=1):d.rounded_rectangle(tuple(int(x*S) for x in box),radius=r*S,fill=fill,outline=outline,width=width*S)
 def line(points,fill,width=2):d.line([(x*S,y*S) for x,y in points],fill=fill,width=width*S,joint='curve')
 def text(x,y,s,size=16,fill='#eeeeef'):
- f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',size*S);d.text((x*S,y*S),s,font=f,fill=fill,anchor='mm')
+ f=ImageFont.truetype(FONT,size*S);d.text((x*S,y*S),s,font=f,fill=fill,anchor='mm')
 # Smooth cubic outline, sampled deterministically for a dependency-free build.
 points=[(142,148)]
 def curve(c1,c2,end):
@@ -50,9 +53,9 @@ for pts in paths:
  draw.line([(x*S,y*S) for x,y in pts],fill='white',width=2*S,joint='curve');x,y=pts[-1];draw.ellipse(((x-2)*S,(y-2)*S,(x+2)*S,(y+2)*S),fill='white')
 mask=mask.resize((512,512),Image.Resampling.LANCZOS).convert('RGBA');mask.save(a.output/'callouts-preview.png');(a.output/'callouts.rgba').write_bytes(mask.tobytes())
 for n in range(1,5):
- badge=Image.new('RGBA',(128,128));bd=ImageDraw.Draw(badge);bd.rounded_rectangle((8,8,120,120),radius=24,fill='#282c34',outline='#cbd0da',width=4);font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',78);bd.text((64,64),str(n),font=font,anchor='mm',fill='white');badge=badge.resize((32,32),Image.Resampling.LANCZOS);(a.output/f'player{n}.rgba').write_bytes(badge.tobytes())
+ badge=Image.new('RGBA',(128,128));bd=ImageDraw.Draw(badge);bd.rounded_rectangle((8,8,120,120),radius=24,fill='#282c34',outline='#cbd0da',width=4);font=ImageFont.truetype(FONT,78);bd.text((64,64),str(n),font=font,anchor='mm',fill='white');badge=badge.resize((32,32),Image.Resampling.LANCZOS);(a.output/f'player{n}.rgba').write_bytes(badge.tobytes())
 
 # The original player badge background is an Xbox Guide logo. Replace it too.
 home=Image.new('RGBA',(256,256));hd=ImageDraw.Draw(home);hd.ellipse((10,10,246,246),fill='#242830',outline='#d5d9df',width=9)
-f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',100);hd.text((128,128),'PS',font=f,anchor='mm',fill='white')
+f=ImageFont.truetype(FONT,100);hd.text((128,128),'PS',font=f,anchor='mm',fill='white')
 home=home.resize((64,64),Image.Resampling.LANCZOS);home.save(a.output/'home-preview.png');(a.output/'home.rgba').write_bytes(home.tobytes())

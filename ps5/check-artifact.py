@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Inspect the linked host ELF and signed SELF; never substitutes for gameplay."""
-import pathlib,re,subprocess,json,struct,hashlib,argparse
+import pathlib,re,subprocess,json,struct,hashlib,argparse,toolchain
 P=pathlib.Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build-dir',type=pathlib.Path,default=P/'out/game-native')
 args=parser.parse_args()
 OUT=args.build_dir.resolve(); elf=OUT/'link/llvm-pie.elf'
-nm=str(P/'deps/ps5-payload-sdk/bin/llvm-nm')
+nm=str(toolchain.llvm('llvm-nm'))
 def symbols(path):
  out={}
  for line in subprocess.check_output([nm,'--defined-only',str(path)],text=True).splitlines():
@@ -43,7 +43,7 @@ with elf.open('rb') as f:
 assert zero<176*1024**2
 param=json.loads((P/'param.json').read_text());title=param['titleId'];pkg=OUT/'dist'/title
 self=pkg/'eboot.bin'
-inspect=subprocess.check_output([str(P/'deps/PS5_Vulkan/build/host/ps5-native-tool'),'self','--inspect','--file',str(self)],text=True)
+inspect=subprocess.check_output([str(toolchain.NATIVE_TOOL),'self','--inspect','--file',str(self)],text=True)
 (OUT/'self-inspect.txt').write_text(inspect)
 imports=subprocess.check_output([nm,'-D','--undefined-only',str(elf)],text=True)
 banned=['__errno_location','gettid','setsid','vfork','fork','setns']
