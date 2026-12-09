@@ -79,12 +79,23 @@ bool OFFSCREEN_Vulkan_CreateSurface(SDL_VideoDevice *video,SDL_Window *window,Vk
     if(!modes)return false;
     rc=vkGetDisplayModePropertiesKHR(gpu,display,&mode_count,modes);
     if(rc!=VK_SUCCESS||!mode_count){SDL_free(modes);return SDL_SetError("VideoOut mode enumeration failed");}
+    /* The extent asked for: the window's, or MW2_PS5_OUTPUT=<w>x<h> (for example 3840x2160).
+     * VideoOut scales whichever size is presented to what the screen takes. */
+    Uint32 want_w=(Uint32)window->w,want_h=(Uint32)window->h;
+    const char *output=SDL_getenv_unsafe("MW2_PS5_OUTPUT"); /* the process environment, which .env fills after SDL copied its own */
+    if(output) {
+        unsigned ow=0,oh=0;
+        if(SDL_sscanf(output,"%ux%u",&ow,&oh)==2&&ow&&oh){want_w=ow;want_h=oh;}
+        else SDL_Log("[PS5 WSI] MW2_PS5_OUTPUT=%s is not <width>x<height>; ignored",output);
+    }
+    SDL_Log("[PS5 WSI] window %dx%d, asking for %ux%u; %u modes offered",window->w,window->h,want_w,want_h,mode_count);
     Uint32 best=0;Uint64 best_score=0;
     for(Uint32 i=0;i<mode_count;i++) {
         Uint32 w=modes[i].parameters.visibleRegion.width,h=modes[i].parameters.visibleRegion.height;
         Uint32 hz=modes[i].parameters.refreshRate;
+        SDL_Log("[PS5 WSI]   mode %u: %ux%u %.3f Hz",i,w,h,hz/1000.0);
         /* 30 Hz must never tie with 60 Hz, even at the requested extent. */
-        Uint64 score=mw2_ps5_mode_score(w,h,hz,(Uint32)window->w,(Uint32)window->h);
+        Uint64 score=mw2_ps5_mode_score(w,h,hz,want_w,want_h);
         if(score>best_score){best=i;best_score=score;}
     }
     VkDisplayModePropertiesKHR mode=modes[best];SDL_free(modes);
