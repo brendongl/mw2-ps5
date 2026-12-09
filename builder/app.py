@@ -53,6 +53,7 @@ class State:
                      "total": 0, "files": 0, "file": "", "message": "", "hint": "", "started": None}
         self.result = None
         self.log = []
+        self.browsing = False
         self.process = None
         self.last_seen = time.time()
         self.find_result()
@@ -103,17 +104,17 @@ def browse():
     """The system's own file dialog. Returns the chosen path, or "" if it was closed."""
     title = "Choose your Modern Warfare 2 disc image"
     if os.name == "nt":
-        try:
-            import tkinter
-            from tkinter import filedialog
-            root = tkinter.Tk()
-            root.withdraw()
-            root.attributes("-topmost", True)
-            path = filedialog.askopenfilename(parent=root, title=title,
-                                              filetypes=[("Disc images", "*.iso"), ("All files", "*.*")])
-            root.destroy()
-            return path.replace("/", "\\") if path else ""
-        except Exception:
+        # In a process of its own: Tk wants the main thread, and a request does not
+        # have it. If the bundled Python's Tk is unusable, PowerShell's dialog.
+        snippet = ("import sys,tkinter;from tkinter import filedialog;r=tkinter.Tk();r.withdraw();"
+                   "r.attributes('-topmost',True);"
+                   "p=filedialog.askopenfilename(parent=r,title=sys.argv[1],"
+                   "filetypes=[('Disc images','*.iso'),('All files','*.*')]);"
+                   "sys.stdout.buffer.write(p.encode('utf-8'))")
+        done = subprocess.run([sys.executable, "-c", snippet, title], capture_output=True)
+        if done.returncode == 0:
+            return done.stdout.decode("utf-8", "replace").strip().replace("/", "\\")
+        else:
             script = ("Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.TopMost=$true;"
                       "$d=New-Object System.Windows.Forms.OpenFileDialog;$d.Title='%s';"
                       "$d.Filter='Disc images (*.iso)|*.iso|All files (*.*)|*.*';"
@@ -437,7 +438,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         action = urllib.parse.urlsplit(self.path).path
         STATE.last_seen = time.time()
         if action == "/api/browse":
-            path = browse()
+            STATE.browsing = True
+            try:
+                path = browse()
+            finally:
+                STATE.browsing = False
+                STATE.last_seen = time.time()
             if path:
                 with STATE.lock:
                     STATE.iso, STATE.iso_note = path, look_at_iso(path)
@@ -472,7 +478,8 @@ def watch(server):
     """Close when the page has been gone a while and nothing is running."""
     while True:
         time.sleep(5)
-        busy = STATE.build["state"] in ("running", "stopping") or STATE.send["state"] in ("running", "stopping")
+        busy = (STATE.browsing or STATE.build["state"] in ("running", "stopping")
+                or STATE.send["state"] in ("running", "stopping"))
         if not busy and time.time() - STATE.last_seen > 90:
             print("\nThe page was closed. Stopping the builder. Start it again any time.", flush=True)
             server.shutdown()

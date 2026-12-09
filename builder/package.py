@@ -203,8 +203,12 @@ def main():
     print("%s: %d tool files, %.0f MB, source %s" % (bundle, count, size / 1e6, commit[:12]))
     if args.archive:
         if args.os == "windows":
-            archive = bundle.with_suffix(".zip")
-            subprocess.run(["zip", "-q", "-r", "-9", archive.name, name], cwd=bundle.parent, check=True)
+            archive = bundle.parent / (name + ".zip")
+            import zipfile
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as packed:
+                for file in sorted(bundle.rglob("*")):
+                    if file.is_file():
+                        packed.write(file, pathlib.Path(name, file.relative_to(bundle)).as_posix())
         else:
             archive = bundle.parent / (name + ".tar.xz")
             subprocess.run(["tar", "--owner=0", "--group=0", "-I", "xz -T0 -6", "-cf", archive.name, name], cwd=bundle.parent,

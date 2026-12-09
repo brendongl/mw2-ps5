@@ -14,7 +14,7 @@ What you need
 -------------
   * An .iso of your own Modern Warfare 2 Xbox 360 disc: the USA/Europe disc,
     version 1.0.557. Other regions do not work yet.
-  * About 14 GB of free disk space, 8 GB of memory, and an internet connection
+  * About 14 GB of free disk space, 4 GB of memory, and an internet connection
     for one small download (title update 6, 1.6 MB, checked before use).
   * 3 to 20 minutes, depending on your computer. Most of it is the
     "Compile for the PS5" step.

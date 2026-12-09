@@ -334,8 +334,9 @@ def default_jobs():
             memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (OSError, ValueError, AttributeError):
         memory = 8 << 30
-    # One compiler job peaks near 2 GB on the largest generated crates.
-    return max(1, min(cores, int(memory / (2.2 * (1 << 30)))))
+    # Measured: eight jobs at once peaked near 1.6 GB in all. 0.75 GB a job leaves
+    # room for everything else the computer is doing.
+    return max(1, min(cores, int(memory / (0.75 * (1 << 30)))))
 
 
 def main():
