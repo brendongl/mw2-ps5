@@ -602,6 +602,9 @@ fn bot_screen(st: &mut Store, template: NodeId, settings: &[Setting]) -> Res<Nod
     hide.extend(32..=59);
     hide.retain(|k| ![30, 31].contains(k));
     hide_items(st, menu, &hide)?;
+    // Back (Circle) closed the screen it was copied from by name; close this one.
+    let esc = script(st, menu, "onESC", 0)?;
+    put(st, esc, "unconditionalScript", "\"close\" \"settings_bots\" ; ")?;
     // The upper panel's frame, down to the third row: 46 + 3 rows + room.
     println!("  settings_bots: {} rows", settings.len());
     Ok(menu)
@@ -696,6 +699,58 @@ fn main() -> Res<()> {
             }
             Ok(())
         }
+        Some("events") => {
+            let (mut st, tree, _) = load(Path::new(&args[2]))?;
+            let (menu, _) = patch::find_asset(&mut st, &tree, "menu", &args[3])?;
+            fn res(st: &Store, x: NodeId) -> NodeId {
+                st.as_ref(Some(x)).and_then(|r| r.target).unwrap_or(x)
+            }
+            fn dump(st: &mut Store, set: Option<NodeId>, depth: usize) {
+                let Some(set) = set else { return };
+                let set = res(st, set);
+                let Some(list) = st.as_ptr_list(st.child(set, "eventHandlers")).map(|p| p.items.clone()) else {
+                    return;
+                };
+                for h in list.into_iter().flatten() {
+                    let h = res(st, h);
+                    let ty = st.int(h, "eventType").unwrap_or(-1);
+                    let data = st.sub(h, "eventData").ok();
+                    let text = data
+                        .and_then(|d| st.child(d, "unconditionalScript"))
+                        .and_then(|x| st.as_str(Some(res(st, x))).map(|s| s.b.clone()));
+                    println!("{}type {ty} {:?}", "  ".repeat(depth), text);
+                    if ty == 1 || ty == 3 {
+                        if let Some(d) = data {
+                            if let Some(c) = st.child(d, "conditionalScript") {
+                                let c = res(st, c);
+                                let e = st.child(c, "eventHandlerSet");
+                                dump(st, e, depth + 1);
+                            }
+                            let e = st.child(d, "elseScript");
+                            dump(st, e, depth + 1);
+                        }
+                    }
+                }
+            }
+            for m in ["onOpen", "onCloseRequest", "onClose", "onESC"] {
+                println!("{m}:");
+                let x = st.child(menu, m);
+                dump(&mut st, x, 1);
+            }
+            let list = st.as_ptr_list(st.child(menu, "items")).map(|p| p.items.clone()).unwrap_or_default();
+            for (k, it) in list.into_iter().enumerate() {
+                let Some(it) = it else { continue };
+                let it = res(&st, it);
+                for m in ["action", "onFocus", "leaveFocus", "onAccept", "mouseEnter"] {
+                    let x = st.child(it, m);
+                    if x.is_some() {
+                        println!("item {k} {m}:");
+                        dump(&mut st, x, 1);
+                    }
+                }
+            }
+            Ok(())
+        }
         Some("roundtrip") => {
             let (mut st, tree, ff) = load(Path::new(&args[2]))?;
             let options = WriteOptions { keep_bytes: true, ..WriteOptions::default() };
@@ -719,6 +774,6 @@ fn main() -> Res<()> {
             ui(&mut st, &tree)?;
             write(&mut st, &tree, Path::new(&args[3]))
         }
-        _ => Err("usage: ps5_menus probe|roundtrip|patch|ui ...".into()),
+        _ => Err("usage: ps5_menus probe|events|roundtrip|patch|ui ...".into()),
     }
 }
