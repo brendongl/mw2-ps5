@@ -71,7 +71,9 @@ unless the row says otherwise.
   not been played through.
 - **Options → Display, the Square name screen and the unlocks** were tested on a PC.
   On the console only the 4K start has been checked (a 4K signal, drawn at 4K, no
-  faults); the menus have not been tried there yet.
+  faults); the menus have not been tried there yet. On the console, builder 0.3.0's
+  name screen saved the new name but the player card kept the old one until a
+  restart; 0.3.1 fixes that (checked on a PC: card, sign-in screen and scoreboard).
 
 ## What you need
 

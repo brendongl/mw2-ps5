@@ -57,6 +57,12 @@ const Y: u16 = 0x8000;
 /// screen for its controller, as it opens the console's.
 pub const GUIDE: u16 = 0x0400;
 const XN_SYS_SIGNINCHANGED: u32 = 0x0000_000A;
+// The title's copy of who is at each controller (multiplayer, title update 6): one
+// 104-byte record a controller from here, the name 16 bytes at 4. It is filled when a
+// player signs in and not read again for the same player, so a new name is put there.
+const SIGNED_IN: u32 = 0x8391_4500;
+const SIGNED_IN_SIZE: u32 = 104;
+const SIGNED_IN_NAME: u32 = 4;
 
 #[derive(Clone)]
 struct Profile {
@@ -625,7 +631,13 @@ impl State {
             } else {
                 self.players[user as usize].name = name.clone();
             }
-            log_info!("signin: controller %u is now called %s", user, c_string(name).as_c_str());
+            let copied = shown_name(user, &current.name, &name);
+            log_info!(
+                "signin: controller %u is now called %s%s",
+                user,
+                c_string(name).as_c_str(),
+                if copied { c"" } else { c" (the title's copy of the old name was not found)" }
+            );
             // The title reads the names again on a change of who is signed in.
             kernel::xam::post_notification(XN_SYS_SIGNINCHANGED, self.mask());
             return;
@@ -708,5 +720,22 @@ pub fn draw_name_screen() -> bool {
         bytes.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
     }
     let _ = std::fs::write(path.to_string_lossy().as_ref(), bytes);
+    true
+}
+
+/// Puts a new name in the title's record of a controller, if that record holds the old
+/// one; false when it does not.
+fn shown_name(user: u32, old: &[u8], new: &[u8]) -> bool {
+    let memory = crate::runtime::guest_memory::memory();
+    let at = SIGNED_IN + user * SIGNED_IN_SIZE + SIGNED_IN_NAME;
+    let mut held = memory.bytes(at, 16);
+    let end = held.iter().position(|&byte| byte == 0).unwrap_or(held.len());
+    held.truncate(end);
+    if held != old {
+        return false;
+    }
+    let mut text = new[..new.len().min(15)].to_vec();
+    text.resize(16, 0);
+    memory.store_bytes(at, &text);
     true
 }
