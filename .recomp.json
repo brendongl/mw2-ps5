@@ -1,0 +1,37 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Call of Duty: Modern Warfare 2",
+  "wikidata": "Q486351",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "original": [
+    {
+      "region": "USA",
+      "revision": "1.0.557, Title Update 6"
+    },
+    {
+      "region": "Europe",
+      "revision": "1.0.557, Title Update 6"
+    }
+  ],
+  "project": "mw2-ps5",
+  "status": "playable",
+  "targets": [
+    "PS5"
+  ],
+  "toolchain": "XenonRecomp-rs",
+  "approach": "PS5 platform layer on PaulCombal/mw2-recompiled",
+  "links": [
+    {
+      "label": "Upstream: mw2-recompiled",
+      "url": "https://github.com/PaulCombal/mw2-recompiled"
+    }
+  ],
+  "notes": "Offline multiplayer, 1 to 4 players in split screen with bots. Campaign, Spec Ops and online are not included.",
+  "maintainers": [
+    {
+      "name": "brendongl",
+      "link": "https://github.com/brendongl"
+    }
+  ]
+}
